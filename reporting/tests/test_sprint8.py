@@ -89,7 +89,7 @@ def confirmed_order(db, ms_ke, product, appm_user):
     inq = Inquiry.objects.create(
         member_state=ms_ke, submitted_by=appm_user,
         title="Rpt Inquiry", description="Test",
-        estimated_arrival=date(2026, 6, 30), status="ACCEPTED",
+        expected_delivery_date=date(2026, 6, 30), status="ACCEPTED",
     )
     InquiryLineItem.objects.create(inquiry=inq, product=product,
                                    quantity_requested=100)
@@ -102,7 +102,7 @@ def confirmed_order(db, ms_ke, product, appm_user):
         unit_price=Decimal("1.00"))
     order = Order.objects.create(
         quotation=quo, member_state=ms_ke,
-        estimated_arrival=date(2026, 5, 30),
+        expected_delivery_date=date(2026, 5, 30),
         delivery_address="Nairobi",
         created_by=appm_user, status="CONFIRMED",
     )
@@ -114,7 +114,7 @@ def delivered_order(db, ms_ke, product, appm_user):
     inq = Inquiry.objects.create(
         member_state=ms_ke, submitted_by=appm_user,
         title="Rpt Inquiry 2", description="Test",
-        estimated_arrival=date(2026, 6, 30), status="ACCEPTED",
+        expected_delivery_date=date(2026, 6, 30), status="ACCEPTED",
     )
     InquiryLineItem.objects.create(inquiry=inq, product=product,
                                    quantity_requested=100)
@@ -127,7 +127,7 @@ def delivered_order(db, ms_ke, product, appm_user):
         unit_price=Decimal("1.00"))
     order = Order.objects.create(
         quotation=quo, member_state=ms_ke,
-        estimated_arrival=date(2026, 5, 30),
+        expected_delivery_date=date(2026, 5, 30),
         delivery_address="Nairobi",
         created_by=appm_user, status="DELIVERED",
     )
