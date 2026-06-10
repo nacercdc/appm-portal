@@ -1038,6 +1038,146 @@ class Command(BaseCommand):
             f"  {kpi_count} KPI definitions, {rpt_count} report definitions created"
         )
 
+        # ── 15. Documents (M16) ───────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nDocument Management (Sprint 9)"))
+        from documents.models import Document, DocumentVersion, DocType, DocStatus
+
+        ke_ms   = member_states.get("Kenya")
+        ng_ms   = member_states.get("Nigeria")
+        ke_proc = User.objects.filter(username="ke_proc_01").first()
+        appm_cs = User.objects.filter(username="appm_cs_demo").first() \
+                  or User.objects.filter(is_appm_staff=True).first()
+
+        doc_count = 0
+        ver_count = 0
+
+        DEMO_DOCS = [
+            {
+                "title": "Kenya Q1 2026 Procurement Plan",
+                "doc_type": DocType.PLAN,
+                "member_state": ke_ms,
+                "uploaded_by": ke_proc,
+                "file_reference": "blobs/ke/plan_q1_2026.pdf",
+                "file_name": "plan_q1_2026.pdf",
+                "file_size_bytes": 512000,
+                "mime_type": "application/pdf",
+                "entity_type": "planning.ProcurementPlan",
+                "entity_ref": "PLN-2026-0001",
+                "do_submit": True,
+                "do_verify": True,
+                "is_confidential": False,
+            },
+            {
+                "title": "Kenya-WHO Funding Letter 2026",
+                "doc_type": DocType.FUNDING_LETTER,
+                "member_state": ke_ms,
+                "uploaded_by": ke_proc,
+                "file_reference": "blobs/ke/funding_letter_who_2026.pdf",
+                "file_name": "funding_letter_who_2026.pdf",
+                "file_size_bytes": 204800,
+                "mime_type": "application/pdf",
+                "entity_type": "funding.FundingSource",
+                "entity_ref": "FND-2026-0001",
+                "do_submit": True,
+                "do_verify": False,
+                "is_confidential": False,
+            },
+            {
+                "title": "Kenya Purchase Order ORD-2026-0001",
+                "doc_type": DocType.PURCHASE_ORDER,
+                "member_state": ke_ms,
+                "uploaded_by": ke_proc,
+                "file_reference": "blobs/ke/po_ord_2026_0001.pdf",
+                "file_name": "po_ord_2026_0001.pdf",
+                "file_size_bytes": 307200,
+                "mime_type": "application/pdf",
+                "entity_type": "orders.Order",
+                "entity_ref": "ORD-2026-0001",
+                "do_submit": True,
+                "do_verify": True,
+                "is_confidential": False,
+            },
+            {
+                "title": "Kenya Inspection Certificate — INS-2026-0001",
+                "doc_type": DocType.INSPECTION_CERT,
+                "member_state": ke_ms,
+                "uploaded_by": ke_proc,
+                "file_reference": "blobs/ke/insp_cert_ins_2026_0001.pdf",
+                "file_name": "insp_cert_ins_2026_0001.pdf",
+                "file_size_bytes": 153600,
+                "mime_type": "application/pdf",
+                "entity_type": "receipts.InspectionReport",
+                "entity_ref": "INS-2026-0001",
+                "do_submit": False,
+                "do_verify": False,
+                "is_confidential": False,
+            },
+            {
+                "title": "APPM Internal Audit Trail Q1 2026",
+                "doc_type": DocType.OTHER,
+                "member_state": None,
+                "uploaded_by": appm_cs,
+                "file_reference": "blobs/appm/audit_trail_q1_2026.xlsx",
+                "file_name": "audit_trail_q1_2026.xlsx",
+                "file_size_bytes": 819200,
+                "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "entity_type": "",
+                "entity_ref": "",
+                "do_submit": False,
+                "do_verify": False,
+                "is_confidential": True,  # APPM-only
+            },
+        ]
+
+        for spec in DEMO_DOCS:
+            if spec["member_state"] is None and not spec.get("entity_type") == "":
+                pass  # APPM-level doc, no MS scoping needed
+
+            doc, created = Document.objects.get_or_create(
+                title=spec["title"],
+                defaults={
+                    "doc_type":        spec["doc_type"],
+                    "member_state":    spec.get("member_state"),
+                    "uploaded_by":     spec.get("uploaded_by"),
+                    "file_reference":  spec["file_reference"],
+                    "file_name":       spec["file_name"],
+                    "file_size_bytes": spec.get("file_size_bytes"),
+                    "mime_type":       spec.get("mime_type", ""),
+                    "entity_type":     spec.get("entity_type", ""),
+                    "entity_ref":      spec.get("entity_ref", ""),
+                    "is_confidential": spec.get("is_confidential", False),
+                },
+            )
+            if created:
+                doc_count += 1
+                # Add v1 version record
+                if doc.file_reference:
+                    DocumentVersion.objects.create(
+                        document=doc,
+                        version_number=1,
+                        file_reference=doc.file_reference,
+                        file_name=doc.file_name,
+                        file_size_bytes=doc.file_size_bytes,
+                        mime_type=doc.mime_type,
+                        uploaded_by=doc.uploaded_by,
+                        notes="Initial upload (seed_demo)",
+                    )
+                    ver_count += 1
+
+                # Apply FSM transitions
+                if spec.get("do_submit"):
+                    doc = Document.objects.get(pk=doc.pk)
+                    doc.submit()
+                    doc.save()
+                if spec.get("do_verify"):
+                    doc = Document.objects.get(pk=doc.pk)
+                    doc.verify()
+                    doc.save()
+
+        self.stdout.write(
+            f"  {doc_count} documents created, {ver_count} version records"
+        )
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -1064,6 +1204,8 @@ class Command(BaseCommand):
             f"  Workflow Tasks  : {WorkflowTask.objects.count()}\n"
             f"  KPI Definitions : {KPIDefinition.objects.count()}\n"
             f"  Report Defs     : {ReportDefinition.objects.count()}\n"
+            f"  Documents       : {Document.objects.count()}\n"
+            f"  Doc Versions    : {DocumentVersion.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
