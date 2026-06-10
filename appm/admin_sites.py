@@ -15,10 +15,11 @@ class APPMAdminSite(AdminSite):
 
 class MSPortalSite(AdminSite):
     """Portal for 7 MS roles.  Mounted at /portal/"""
-    site_header = "APPM Member-State Portal"
-    site_title  = "APPM Portal"
-    index_title = "African Pooled Procurement Mechanism — Member-State Portal"
-    site_url    = None
+    site_header    = "APPM Member-State Portal"
+    site_title     = "APPM Portal"
+    index_title    = "African Pooled Procurement Mechanism — Member-State Portal"
+    site_url       = None
+    login_template = "ms_portal/login.html"
 
     def has_permission(self, request):
         """

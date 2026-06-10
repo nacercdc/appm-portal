@@ -278,9 +278,22 @@ class Command(BaseCommand):
                     user.set_password(DEMO_PASS)
                     user.save()
                     user.groups.set([group])
+                else:
+                    # Idempotency: ensure member_state is always set on existing users
+                    update_fields = []
+                    if user.member_state_id != ms.pk:
+                        user.member_state = ms
+                        update_fields.append("member_state")
+                    if not user.is_active:
+                        user.is_active = True
+                        update_fields.append("is_active")
+                    if update_fields:
+                        user.save(update_fields=update_fields)
+                    if not user.groups.filter(name=group_name).exists():
+                        user.groups.add(group)
                 if group_name == "ms_procurement":
                     proc_users.append(user)
-                tag = "✓ Created" if created else "  Exists "
+                tag = "✓ Created" if created else "  Updated"
                 self.stdout.write(f"  {tag}  {username}  [{ms.ms_id}]  {fname} {lname}")
 
         # ── 4. FX Rates ───────────────────────────────────────────
