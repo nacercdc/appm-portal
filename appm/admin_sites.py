@@ -1,4 +1,15 @@
 from django.contrib.admin import AdminSite
+from django.contrib.auth.forms import AuthenticationForm
+
+
+class MSPortalAuthenticationForm(AuthenticationForm):
+    """
+    Login form for the MS portal.
+    Uses Django's base AuthenticationForm which only checks is_active —
+    NOT AdminAuthenticationForm which additionally requires is_staff.
+    Portal access is controlled by MSPortalSite.has_permission() instead.
+    """
+    pass
 
 
 class APPMAdminSite(AdminSite):
@@ -20,6 +31,7 @@ class MSPortalSite(AdminSite):
     index_title    = "African Pooled Procurement Mechanism — Member-State Portal"
     site_url       = None
     login_template = "ms_portal/login.html"
+    login_form     = MSPortalAuthenticationForm
 
     def has_permission(self, request):
         """
