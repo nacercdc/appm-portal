@@ -490,6 +490,133 @@ class Command(BaseCommand):
                 prod_count += 1
         self.stdout.write(f"  {prod_count} products created ({len(PRODUCTS)} total in catalogue)")
 
+
+        # ── 9. Inquiries & Quotations ─────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nInquiries & Quotations"))
+        from inquiries.models import Inquiry, InquiryLineItem
+        from quotations.models import Quotation, QuotationLineItem
+        from catalogue.models import Product
+        from datetime import date, timedelta
+        from decimal import Decimal
+
+        # Look up key users and data
+        ke_ms   = ms_map.get("Kenya", (None,))[0]
+        ng_ms   = ms_map.get("Nigeria", (None,))[0]
+        ke_proc = User.objects.filter(username="ke_proc_01").first()
+        ng_proc = User.objects.filter(username="ng_proc_01").first()
+        appm_cs_user  = User.objects.filter(username="appm_cs_demo").first()
+        appm_proc_user = User.objects.filter(username="appm_proc_demo").first()
+        ke_auth = User.objects.filter(username="ke_auth_01").first()
+
+        # Products to reference
+        prod1 = Product.objects.filter(product_id="PROD-001").first()
+        prod2 = Product.objects.filter(product_id="PROD-002").first()
+        prod3 = Product.objects.filter(product_id="PROD-005").first()
+        prod4 = Product.objects.filter(product_id="PROD-010").first()
+
+        inq_count = 0
+        quo_count = 0
+
+        if ke_ms and ke_proc and prod1 and prod2:
+            # INQ-1: Kenya — ACCEPTED, with an ISSUED quotation
+            inq1, created = Inquiry.objects.get_or_create(
+                inquiry_id="INQ-2026-0001",
+                defaults=dict(
+                    member_state=ke_ms,
+                    submitted_by=ke_proc,
+                    title="Q1 2026 Essential Medicines Replenishment — Kenya",
+                    description="Annual replenishment for Q1 programme needs across 47 counties.",
+                    expected_delivery_date=date(2026, 3, 31),
+                    status="ACCEPTED",
+                    submitted_at="2026-01-10 09:00:00+00:00",
+                    reviewed_by=appm_cs_user,
+                    reviewed_at="2026-01-12 14:00:00+00:00",
+                    review_notes="Verified against Kenya 2026 programme plan.",
+                ),
+            )
+            if created:
+                InquiryLineItem.objects.create(
+                    inquiry=inq1, product=prod1,
+                    quantity_requested=500000, unit_of_measure="Tablet",
+                )
+                InquiryLineItem.objects.create(
+                    inquiry=inq1, product=prod2,
+                    quantity_requested=200000, unit_of_measure="Tablet",
+                )
+                inq_count += 1
+
+            # QUO-1: Quotation for INQ-2026-0001 — ISSUED (awaiting MS response)
+            if appm_proc_user and not Quotation.objects.filter(quotation_id="QUO-2026-0001").exists():
+                quo1 = Quotation.objects.create(
+                    quotation_id="QUO-2026-0001",
+                    inquiry=inq1,
+                    version=1,
+                    prepared_by=appm_proc_user,
+                    issued_by=appm_cs_user,
+                    issued_at="2026-01-15 10:00:00+00:00",
+                    valid_until=date(2026, 2, 15),
+                    currency="USD",
+                    incoterms="CIF",
+                    notes="Prices based on Q1 2026 framework contract rates.",
+                    status="ISSUED",
+                )
+                if prod1:
+                    QuotationLineItem.objects.create(
+                        quotation=quo1, product=prod1,
+                        quantity=500000, unit_price=Decimal("0.0420"),
+                        lead_time_days=45,
+                    )
+                if prod2:
+                    QuotationLineItem.objects.create(
+                        quotation=quo1, product=prod2,
+                        quantity=200000, unit_price=Decimal("0.1850"),
+                        lead_time_days=60,
+                    )
+                quo1.recompute_total()
+                quo_count += 1
+
+            # INQ-2: Kenya — SUBMITTED (pending APPM review)
+            inq2, created = Inquiry.objects.get_or_create(
+                inquiry_id="INQ-2026-0002",
+                defaults=dict(
+                    member_state=ke_ms,
+                    submitted_by=ke_proc,
+                    title="Malaria Rapid Diagnostic Test Kits — Q2 2026",
+                    description="RDT kits for malaria programme — Q2 2026 cycle.",
+                    expected_delivery_date=date(2026, 6, 30),
+                    status="SUBMITTED",
+                    submitted_at="2026-01-20 08:30:00+00:00",
+                ),
+            )
+            if created and prod3:
+                InquiryLineItem.objects.create(
+                    inquiry=inq2, product=prod3,
+                    quantity_requested=150000, unit_of_measure="Test",
+                )
+                inq_count += 1
+
+        if ng_ms and ng_proc and prod4:
+            # INQ-3: Nigeria — DRAFT
+            inq3, created = Inquiry.objects.get_or_create(
+                inquiry_id="INQ-2026-0003",
+                defaults=dict(
+                    member_state=ng_ms,
+                    submitted_by=ng_proc,
+                    title="ARV Drug Procurement — Nigeria H1 2026",
+                    description="HIV/AIDS ARV programme replenishment for H1 2026.",
+                    expected_delivery_date=date(2026, 5, 31),
+                    status="DRAFT",
+                ),
+            )
+            if created and prod4:
+                InquiryLineItem.objects.create(
+                    inquiry=inq3, product=prod4,
+                    quantity_requested=1000000, unit_of_measure="Tablet",
+                )
+                inq_count += 1
+
+        self.stdout.write(f"  {inq_count} inquiries created, {quo_count} quotations created")
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -502,6 +629,8 @@ class Command(BaseCommand):
             f"  Audit entries : {AuditLog.objects.count()}\n"
             f"  Agreement vers: {AgreementVersion.objects.count()}\n"
             f"  Products      : {Product.objects.count()}\n"
+            f"  Inquiries     : {Inquiry.objects.count()}\n"
+            f"  Quotations    : {Quotation.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
