@@ -9,7 +9,8 @@ from appm.admin_sites import appm_admin, ms_portal
 from .models import AuditLog, Notification
 
 
-@appm_admin.register(AuditLog)
+#@appm_admin.register(AuditLog)
+@admin.register(AuditLog, site=appm_admin)
 class AuditLogAPPMAdmin(admin.ModelAdmin):
     list_display  = ("timestamp", "event_type", "entity_type", "entity_ref", "user", "ip_address")
     list_filter   = ("event_type", "entity_type")
@@ -23,7 +24,8 @@ class AuditLogAPPMAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None): return False
 
 
-@appm_admin.register(Notification)
+#@appm_admin.register(Notification)
+@admin.register(Notification, site=appm_admin)
 class NotificationAPPMAdmin(admin.ModelAdmin):
     list_display  = ("recipient", "subject", "notification_type", "channel", "is_read", "created_at")
     list_filter   = ("channel", "is_read", "notification_type")
@@ -31,7 +33,8 @@ class NotificationAPPMAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "read_at")
 
 
-@ms_portal.register(Notification)
+#@ms_portal.register(Notification)
+@admin.register(Notification, site=ms_portal)
 class NotificationMSAdmin(admin.ModelAdmin):
     list_display  = ("subject", "notification_type", "is_read", "created_at")
     list_filter   = ("is_read",)

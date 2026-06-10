@@ -99,6 +99,12 @@ class User(AbstractUser):
         org = self.member_state.ms_id if self.member_state else "APPM"
         return f"{self.get_full_name() or self.username} ({org})"
 
+    def save(self, *args, **kwargs):
+        # Keep Django's built-in is_staff in sync with is_appm_staff.
+        # APPMAdminSite.has_permission() checks is_staff; MSPortalSite does not.
+        self.is_staff = self.is_appm_staff
+        super().save(*args, **kwargs)
+
     @property
     def role_group(self):
         """Returns the user's single APPM/MS role group name, or None."""

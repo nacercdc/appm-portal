@@ -3,18 +3,33 @@ from django.contrib.admin import AdminSite
 
 class APPMAdminSite(AdminSite):
     """Back-office for 6 APPM roles.  Mounted at /admin/"""
-    site_header  = "APPM Back-Office"
-    site_title   = "APPM Administration"
-    index_title  = "African Pooled Procurement Mechanism — Back Office"
-    site_url     = None  # hide "view site" link
+    site_header = "APPM Back-Office"
+    site_title  = "APPM Administration"
+    index_title = "African Pooled Procurement Mechanism — Back Office"
+    site_url    = None
+
+    def has_permission(self, request):
+        """Allow active users with is_staff=True (all APPM roles)."""
+        return request.user.is_active and request.user.is_staff
 
 
 class MSPortalSite(AdminSite):
     """Portal for 7 MS roles.  Mounted at /portal/"""
-    site_header  = "APPM Member-State Portal"
-    site_title   = "APPM Portal"
-    index_title  = "African Pooled Procurement Mechanism — Member-State Portal"
-    site_url     = None
+    site_header = "APPM Member-State Portal"
+    site_title  = "APPM Portal"
+    index_title = "African Pooled Procurement Mechanism — Member-State Portal"
+    site_url    = None
+
+    def has_permission(self, request):
+        """
+        Allow active MS users (have a member_state) OR superusers.
+        MS users do NOT need is_staff — they are portal-only accounts.
+        """
+        user = request.user
+        return user.is_active and (
+            user.is_superuser or
+            (hasattr(user, 'member_state') and user.member_state is not None)
+        )
 
 
 appm_admin = APPMAdminSite(name="appm_admin")

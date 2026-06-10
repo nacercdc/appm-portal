@@ -74,6 +74,7 @@ class Command(BaseCommand):
                     "last_name": lname,
                     "member_state": ms,
                     "is_appm_staff": is_appm,
+                    "is_staff": is_appm,
                     "must_change_password": False,
                     "is_active": True,
                 },

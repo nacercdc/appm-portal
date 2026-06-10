@@ -243,7 +243,8 @@ class Command(BaseCommand):
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults=dict(first_name=fname, last_name=lname,
-                              is_appm_staff=is_appm, must_change_password=False,
+                              is_appm_staff=is_appm, is_staff=is_appm,
+                              must_change_password=False,
                               is_active=True, email=f"{username}@appm.africacdc.org"),
             )
             if created:
