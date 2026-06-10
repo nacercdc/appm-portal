@@ -12,15 +12,19 @@ seed:
 shell:
 	docker compose run --rm web python manage.py shell
 
-test:
-	docker compose run --rm web pytest
+test: ## Run full unit test suite with coverage (fail if < 80%)
+	docker compose run --rm web pytest 	  --cov=. --cov-report=term-missing --cov-report=html:htmlcov 	  --cov-fail-under=80 --tb=short -q
+
+test-unit: ## Run unit tests only (no coverage gate)
+	docker compose run --rm web pytest 	  members/tests/ agreements/tests/ catalogue/tests/ 	  --tb=short -q
+
+test-cov: ## Run tests with coverage report only (no fail-under)
+	docker compose run --rm web pytest 	  --cov=. --cov-report=term-missing --cov-report=html:htmlcov 	  --tb=short -q
 
 lint:
 	ruff check .
 
 # ── Testing ──────────────────────────────────────────────────────
-test-unit:
-	pytest tests/ members/tests/ --tb=short -q
 
 test-e2e:
 	robot --outputdir tests/e2e/results --include smoke tests/e2e/suites/
