@@ -495,8 +495,6 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_LABEL("\nInquiries & Quotations"))
         from inquiries.models import Inquiry, InquiryLineItem
         from quotations.models import Quotation, QuotationLineItem
-        from catalogue.models import Product
-        from datetime import date, timedelta
         from decimal import Decimal
 
         # Look up key users and data
