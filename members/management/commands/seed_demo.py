@@ -615,6 +615,197 @@ class Command(BaseCommand):
 
         self.stdout.write(f"  {inq_count} inquiries created, {quo_count} quotations created")
 
+        # ── 10. Orders & Shipments ────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nOrders & Shipments"))
+        from orders.models import Order, OrderLineItem
+        from shipments.models import Shipment, ShipmentLineItem
+
+        ord_count, shp_count = 0, 0
+
+        # Demo Order: Kenya — from QUO-2026-0001 (ACCEPTED) — status CONFIRMED
+        try:
+            quo1 = Quotation.objects.get(quotation_id="QUO-2026-0001")
+            ke_ms = quo1.inquiry.member_state
+            appm_cs = User.objects.filter(username="appm_cs_demo").first()
+
+            order1, created = Order.objects.get_or_create(
+                order_id="ORD-2026-0001",
+                defaults=dict(
+                    quotation=quo1,
+                    member_state=ke_ms,
+                    expected_delivery_date=date(2026, 5, 30),
+                    delivery_address="Kenya Medical Supplies Authority (KEMSA)\nLangata Road, Nairobi, Kenya",
+                    confirmed_by=appm_cs,
+                    confirmed_at="2026-02-10 10:00:00+00:00",
+                    notes="Demo order for Kenya — Cotrimoxazole and Amoxicillin.",
+                    created_by=appm_cs,
+                    status="CONFIRMED",
+                ),
+            )
+            if created:
+                # Seed line items from quotation lines
+                for qline in quo1.line_items.all():
+                    OrderLineItem.objects.create(
+                        order=order1,
+                        quotation_line=qline,
+                        product=qline.product,
+                        quantity_ordered=qline.quantity,
+                        unit_of_measure=qline.unit_of_measure,
+                        unit_price=qline.unit_price,
+                    )
+                ord_count += 1
+
+            # Demo Shipment: SHP-2026-0001 — IN_TRANSIT for ORD-2026-0001
+            shp1, created = Shipment.objects.get_or_create(
+                shipment_id="SHP-2026-0001",
+                defaults=dict(
+                    order=order1,
+                    member_state=ke_ms,
+                    carrier="DHL Global Forwarding",
+                    tracking_reference="1234567890",
+                    origin_country="India",
+                    destination_port="Port of Mombasa, Kenya",
+                    incoterms="CIF",
+                    scheduled_dispatch_date=date(2026, 3, 1),
+                    actual_dispatch_date=date(2026, 3, 3),
+                    estimated_arrival=date(2026, 4, 20),
+                    notes="Demo shipment — Cotrimoxazole batch A1 and Amoxicillin batch B2.",
+                    created_by=appm_cs,
+                    status="IN_TRANSIT",
+                ),
+            )
+            if created:
+                order1_lines = list(order1.line_items.all())
+                if order1_lines:
+                    ShipmentLineItem.objects.create(
+                        shipment=shp1,
+                        order_line=order1_lines[0],
+                        product=order1_lines[0].product,
+                        quantity_shipped=order1_lines[0].quantity_ordered,
+                        batch_number="BATCH-COT-A1",
+                        expiry_date=date(2028, 12, 31),
+                    )
+                if len(order1_lines) > 1:
+                    ShipmentLineItem.objects.create(
+                        shipment=shp1,
+                        order_line=order1_lines[1],
+                        product=order1_lines[1].product,
+                        quantity_shipped=order1_lines[1].quantity_ordered,
+                        batch_number="BATCH-AMX-B2",
+                        expiry_date=date(2028, 6, 30),
+                    )
+                shp_count += 1
+
+        except Quotation.DoesNotExist:
+            self.stdout.write("  QUO-2026-0001 not found — skipping orders/shipments")
+
+        self.stdout.write(f"  {ord_count} orders created, {shp_count} shipments created")
+
+        # ── 11. Receipts, Inspections & Complaints ────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nReceipts, Inspections & Complaints"))
+        from receipts.models import (
+            ReceiptNote, ReceiptLineItem,
+            InspectionReport, InspectionLineItem,
+        )
+        from complaints.models import Complaint, CaseNote
+
+        rct_count, ins_count, cmp_count = 0, 0, 0
+
+        try:
+            shp1 = Shipment.objects.get(shipment_id="SHP-2026-0001")
+            ke_ms = shp1.member_state
+            ke_consignee = User.objects.filter(username="ke_consignee_01").first()
+            ke_qa = User.objects.filter(username="ke_qa_01").first()
+            appm_cs = User.objects.filter(username="appm_cs_demo").first()
+
+            # Demo ReceiptNote — ACKNOWLEDGED
+            rct1, created = ReceiptNote.objects.get_or_create(
+                receipt_id="RCT-2026-0001",
+                defaults=dict(
+                    shipment=shp1,
+                    member_state=ke_ms,
+                    receipt_date=date(2026, 4, 16),
+                    received_by=ke_consignee,
+                    condition_notes="Goods received in good condition. Outer packaging intact.",
+                    created_by=ke_consignee,
+                    status="ACKNOWLEDGED",
+                ),
+            )
+            if created:
+                shp_lines = list(shp1.line_items.all())
+                for sl in shp_lines:
+                    ReceiptLineItem.objects.create(
+                        receipt_note=rct1,
+                        shipment_line=sl,
+                        product=sl.product,
+                        quantity_received=sl.quantity_shipped,
+                        batch_number=sl.batch_number,
+                        condition="GOOD",
+                    )
+                rct_count += 1
+
+            # Demo InspectionReport — PASSED
+            ins1, created = InspectionReport.objects.get_or_create(
+                inspection_id="INS-2026-0001",
+                defaults=dict(
+                    receipt_note=rct1,
+                    member_state=ke_ms,
+                    inspection_date=date(2026, 4, 18),
+                    inspector=ke_qa,
+                    overall_result="PASS",
+                    created_by=ke_qa,
+                    reviewed_by=appm_cs,
+                    status="PASSED",
+                ),
+            )
+            if created:
+                rct_lines = list(rct1.line_items.all())
+                for rl in rct_lines:
+                    InspectionLineItem.objects.create(
+                        inspection_report=ins1,
+                        receipt_line=rl,
+                        product=rl.product,
+                        batch_number=rl.batch_number,
+                        quantity_inspected=rl.quantity_received,
+                        result="PASS",
+                    )
+                ins_count += 1
+
+            # Demo Complaint — OPEN (quality issue on second shipment line)
+            order1 = Order.objects.get(order_id="ORD-2026-0001")
+            cmp1, created = Complaint.objects.get_or_create(
+                complaint_id="CMP-2026-0001",
+                defaults=dict(
+                    order=order1,
+                    member_state=ke_ms,
+                    complaint_type="QUALITY",
+                    priority="MEDIUM",
+                    title="Near-expiry product detected in Amoxicillin batch",
+                    description=(
+                        "Batch BATCH-AMX-B2 shows expiry date of June 2028 which is "
+                        "within 24 months of delivery. Per programme policy, minimum "
+                        "remaining shelf life must be 36 months at time of delivery."
+                    ),
+                    submitted_by=ke_qa,
+                    status="OPEN",
+                ),
+            )
+            if created:
+                CaseNote.objects.create(
+                    complaint=cmp1,
+                    author=ke_qa,
+                    note="Complaint raised based on inspection report INS-2026-0001.",
+                    is_internal=False,
+                )
+                cmp_count += 1
+
+        except (Shipment.DoesNotExist, Order.DoesNotExist):
+            self.stdout.write("  SHP/ORD-2026-0001 not found — skipping receipts/complaints")
+
+        self.stdout.write(
+            f"  {rct_count} receipts, {ins_count} inspections, {cmp_count} complaints created"
+        )
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -629,6 +820,11 @@ class Command(BaseCommand):
             f"  Products      : {Product.objects.count()}\n"
             f"  Inquiries     : {Inquiry.objects.count()}\n"
             f"  Quotations    : {Quotation.objects.count()}\n"
+            f"  Orders        : {Order.objects.count()}\n"
+            f"  Shipments     : {Shipment.objects.count()}\n"
+            f"  Receipt Notes : {ReceiptNote.objects.count()}\n"
+            f"  Inspections   : {InspectionReport.objects.count()}\n"
+            f"  Complaints    : {Complaint.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
