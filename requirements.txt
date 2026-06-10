@@ -1,0 +1,31 @@
+# Core
+Django>=5.1,<5.2
+psycopg2-binary>=2.9
+django-storages[azure]>=1.14
+azure-storage-blob>=12.19
+
+# State machines
+django-fsm>=3.0
+
+# Auth / security
+django-otp>=1.4
+django-axes>=6.4
+
+# Async
+celery>=5.3
+redis>=5.0
+django-celery-beat>=2.6
+
+# Email / PDF
+weasyprint>=62.0
+sendgrid>=6.11          # fallback if ACS not ready
+
+# Dev / testing
+django-debug-toolbar>=4.3
+factory-boy>=3.3
+pytest-django>=4.8
+coverage>=7.4
+ruff>=0.4
+
+# Localisation
+django-rosetta>=0.10

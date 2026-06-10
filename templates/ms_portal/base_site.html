@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | APPM Portal{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  :root { --appm-green: #00683F; --appm-navy: #1F3964; }
+  #header { background: var(--appm-green) !important; color: #fff !important; }
+  #header a:link, #header a:visited { color: #fff !important; }
+  div.breadcrumbs { background: var(--appm-navy) !important; color: #fff; }
+  div.breadcrumbs a { color: #fff !important; }
+  .module h2, .module caption, .inline-group h2 { background: var(--appm-navy) !important; }
+  .submit-row input[type=submit], .button, a.button {
+    background: var(--appm-navy) !important; border-color: var(--appm-navy) !important;
+  }
+</style>
+{% endblock %}
+
+{% block branding %}
+<h1 id="site-name">
+  <a href="{% url 'ms_portal:index' %}">
+    🌍 {% trans "APPM Member-State Portal" %}
+  </a>
+</h1>
+{% endblock %}

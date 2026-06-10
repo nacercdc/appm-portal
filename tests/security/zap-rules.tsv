@@ -1,0 +1,5 @@
+# ZAP rule overrides — Django admin known patterns
+# Format: rule_id	IGNORE/WARN/FAIL	description
+10015	IGNORE	Incomplete or No Cache-control Header — Django admin sets this correctly in prod
+10027	IGNORE	Information Disclosure - Suspicious Comments — Django debug comments in dev only
+10096	IGNORE	Timestamp Disclosure - Unix — admin timestamps are intentional

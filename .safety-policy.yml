@@ -1,0 +1,6 @@
+# Safety dependency vulnerability policy
+version: "3.0"
+security:
+  ignore-cvss-severity-below: 4          # ignore Low (< 4.0)
+  ignore-unpinned-requirements: false
+  continue-on-vulnerability-error: false  # fail the build on any Medium+

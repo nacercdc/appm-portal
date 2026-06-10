@@ -1,0 +1,10 @@
+# Robot Framework execution profile — used by CI and local runs
+# Run all:   robot --argumentfile tests/e2e/robot.yaml tests/e2e/suites/
+# Run smoke: robot -i smoke tests/e2e/suites/
+outputdir:   tests/e2e/results
+loglevel:    INFO
+timestampoutputs: true
+variable:
+  - ADMIN_URL:http://localhost:8000/admin
+  - PORTAL_BASE_URL:http://localhost:8000/portal
+  - BROWSER:headlesschrome

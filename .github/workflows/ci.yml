@@ -1,0 +1,260 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+
+env:
+  DJANGO_SETTINGS_MODULE: appm.settings.test
+  DB_HOST: localhost
+  DB_NAME: appm_test
+  DB_USER: appm
+  DB_PASSWORD: appm
+  REDIS_URL: redis://localhost:6379/0
+
+jobs:
+  # ── 1. Static analysis: lint + security scan ─────────────────
+  static:
+    name: Lint & Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install tools
+        run: pip install ruff bandit[toml] safety
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Bandit security scan
+        run: bandit -c bandit.toml -r . -q
+
+      - name: Safety dependency check
+        run: safety check --policy-file .safety-policy.yml -r requirements.txt
+
+  # ── 2. Unit + integration tests ──────────────────────────────
+  test:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appm_test
+          POSTGRES_USER: appm
+          POSTGRES_PASSWORD: appm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Check for missing migrations
+        run: python manage.py migrate --check
+
+      - name: Run pytest with coverage
+        run: |
+          coverage run -m pytest --tb=short -q
+          coverage report --fail-under=70
+          coverage xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.xml
+        continue-on-error: true
+
+  # ── 3. E2E tests (Robot Framework + Selenium) ─────────────────
+  e2e:
+    name: E2E Tests (Robot Framework)
+    runs-on: ubuntu-latest
+    needs: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appm_test
+          POSTGRES_USER: appm
+          POSTGRES_PASSWORD: appm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Chrome
+        run: |
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
+          echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update && sudo apt-get install -y google-chrome-stable
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Start Django test server
+        env:
+          DJANGO_SETTINGS_MODULE: appm.settings.test
+        run: |
+          python manage.py migrate
+          python manage.py seed_groups
+          python manage.py seed_e2e_users   # Sprint 1 management command
+          python manage.py runserver 0.0.0.0:8000 &
+          sleep 5   # wait for server to be ready
+
+      - name: Run Robot Framework tests (smoke tag only on PR)
+        run: |
+          robot \
+            --outputdir tests/e2e/results \
+            --variable ADMIN_URL:http://localhost:8000/admin \
+            --variable PORTAL_BASE_URL:http://localhost:8000/portal \
+            --variable BROWSER:headlesschrome \
+            --include smoke \
+            tests/e2e/suites/
+
+      - name: Upload Robot results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robot-results
+          path: tests/e2e/results/
+
+  # ── 4. Load test (Locust) — on main branch only ───────────────
+  load:
+    name: Load Test (Locust baseline)
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appm_test
+          POSTGRES_USER: appm
+          POSTGRES_PASSWORD: appm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-test.txt
+
+      - name: Start Django server
+        run: |
+          python manage.py migrate
+          python manage.py seed_groups
+          python manage.py seed_e2e_users
+          python manage.py runserver 0.0.0.0:8000 &
+          sleep 5
+
+      - name: Run Locust headless (30s, 20 users, ramp 5/s)
+        run: |
+          locust \
+            -f tests/load/locustfile.py \
+            --host http://localhost:8000 \
+            --headless \
+            --users 20 \
+            --spawn-rate 5 \
+            --run-time 30s \
+            --csv tests/load/results \
+            --exit-code-on-error 1
+
+      - name: Upload Locust results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: locust-results
+          path: tests/load/results*.csv
+
+  # ── 5. OWASP ZAP DAST — nightly on main ──────────────────────
+  zap:
+    name: OWASP ZAP DAST
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'schedule'   # nightly only
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: appm_test
+          POSTGRES_USER: appm
+          POSTGRES_PASSWORD: appm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install and start app
+        run: |
+          pip install -r requirements.txt
+          python manage.py migrate
+          python manage.py seed_groups
+          python manage.py seed_e2e_users
+          python manage.py runserver 0.0.0.0:8000 &
+          sleep 5
+
+      - name: OWASP ZAP baseline scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: "http://localhost:8000"
+          rules_file_name: tests/security/zap-rules.tsv
+          fail_action: true
+          artifact_name: zap-report
+
+# ── Nightly schedule ─────────────────────────────────────────────
+on:
+  schedule:
+    - cron: "0 1 * * *"   # 01:00 UTC every night — triggers ZAP + full E2E

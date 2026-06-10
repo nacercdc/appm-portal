@@ -1,0 +1,79 @@
+version: "3.9"
+services:
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+      - azurite
+
+  worker:
+    build: .
+    command: celery -A appm.celery worker -l info
+    volumes:
+      - .:/app
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  beat:
+    build: .
+    command: celery -A appm.celery beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - .:/app
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: appm
+      POSTGRES_USER: appm
+      POSTGRES_PASSWORD: appm
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    ports:
+      - "10000:10000"
+    command: azurite-blob --blobHost 0.0.0.0
+
+  # ── OWASP ZAP — DAST (nightly profile only) ─────────────────────
+  # Usage: docker compose --profile security up zap
+  # Report saved to ./tests/security/zap-report.html
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["security"]
+    command: >
+      zap-baseline.py
+        -t http://web:8000
+        -r /zap/wrk/zap-report.html
+        -l WARN
+        --auto
+    volumes:
+      - ./tests/security:/zap/wrk
+    depends_on:
+      - web
+    networks:
+      - default
+
+
+volumes:
+  postgres_data:

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family:Arial,sans-serif;color:#1F3964;">
+<p>Dear {{ user.get_full_name }},</p>
+<p>Your APPM Member-State Portal account has been created.</p>
+<p>Please set your password by clicking the link below (valid for 72 hours):</p>
+<p><a href="{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}"
+   style="background:#00683F;color:#fff;padding:10px 20px;text-decoration:none;border-radius:4px;">
+   Set My Password
+</a></p>
+<p>Your username: <strong>{{ user.username }}</strong></p>
+<p>If you did not expect this email, please contact your APPM Client Services Officer.</p>
+<br>
+<p style="color:#888;font-size:12px;">
+African Pooled Procurement Mechanism — Africa CDC<br>
+This is an automated message. Do not reply.
+</p>
+</body>
+</html>

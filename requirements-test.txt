@@ -1,0 +1,24 @@
+# Unit / integration (already in requirements.txt — repeated here for standalone installs)
+pytest-django>=4.8
+factory-boy>=3.3
+coverage>=7.4
+
+# UI / E2E — Robot Framework + SeleniumLibrary
+robotframework>=7.0
+robotframework-seleniumlibrary>=6.3
+selenium>=4.20
+webdriver-manager>=4.0          # auto-downloads chromedriver/geckodriver
+
+# Load testing
+locust>=2.28
+
+# Static security analysis
+bandit[toml]>=1.7
+safety>=3.2
+
+# Accessibility (axe-core via Selenium)
+axe-selenium-python>=2.1.6
+
+# Reporting
+robotframework-pabot>=2.18       # parallel Robot execution
+allure-pytest>=2.13              # unified test report (optional)

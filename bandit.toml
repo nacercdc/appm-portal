@@ -1,0 +1,10 @@
+[bandit]
+# Exclude test directories and migrations from security scan
+exclude_dirs = ["tests", "*/migrations/*", ".venv"]
+# Skip low-severity / low-confidence items to reduce noise
+# B101: assert_used — acceptable in tests
+# B311: pseudo-random — we don't use random for crypto
+skips = ["B101", "B311"]
+# Fail on medium or higher severity
+level = "MEDIUM"
+confidence = "MEDIUM"
