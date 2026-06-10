@@ -383,12 +383,16 @@ def test_inspection_line_auto_line_number(acknowledged_receipt, ms_ke, qa_user, 
 
 # ── Admin actions: APPM back-office ──────────────────────────────
 
+_MSG = type("M", (), {"add": lambda *a: None})()
+
+
 @pytest.mark.django_db
 def test_admin_acknowledge_action(rf, draft_receipt, appm_cs_user):
     draft_receipt.submit()
     draft_receipt.save()
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = ReceiptNoteAdmin(ReceiptNote, appm_admin)
     qs = ReceiptNote.objects.filter(pk=draft_receipt.pk)
     admin_inst.acknowledge_action(request, qs)
@@ -412,6 +416,7 @@ def test_admin_fail_action_requires_non_conformance_notes(
     ins.save()
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = InspectionReportAdmin(InspectionReport, appm_admin)
     qs = InspectionReport.objects.filter(pk=ins.pk)
     admin_inst.fail_action(request, qs)
@@ -434,6 +439,7 @@ def test_ms_portal_receipt_submit_requires_consignee_role(
     )
     request = rf.post("/")
     request.user = qa_user  # qa, not consignee
+    request._messages = _MSG
     admin_inst = ReceiptNoteMSAdmin(ReceiptNote, ms_portal)
     qs = ReceiptNote.objects.filter(pk=draft_receipt.pk)
     admin_inst.submit_action(request, qs)
@@ -477,6 +483,7 @@ def test_ms_portal_inspection_submit_requires_qa_role(
     )
     request = rf.post("/")
     request.user = consignee_user  # not qa
+    request._messages = _MSG
     admin_inst = InspectionReportMSAdmin(InspectionReport, ms_portal)
     qs = InspectionReport.objects.filter(pk=ins.pk)
     admin_inst.submit_action(request, qs)

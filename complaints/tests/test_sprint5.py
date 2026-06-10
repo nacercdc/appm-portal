@@ -246,10 +246,14 @@ def test_case_note_immutable_on_delete(open_complaint, ms_user):
 
 # ── Admin actions: APPM back-office ──────────────────────────────
 
+_MSG = type("M", (), {"add": lambda *a: None})()
+
+
 @pytest.mark.django_db
 def test_admin_investigate_action_requires_appm_cs(rf, open_complaint, ms_user):
     request = rf.post("/")
     request.user = ms_user
+    request._messages = _MSG
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     admin_inst.investigate_action(request, qs)
@@ -261,6 +265,7 @@ def test_admin_investigate_action_requires_appm_cs(rf, open_complaint, ms_user):
 def test_admin_investigate_action_appm_cs(rf, open_complaint, appm_cs_user):
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     admin_inst.investigate_action(request, qs)
@@ -275,6 +280,7 @@ def test_admin_resolve_blocked_without_notes(rf, open_complaint, appm_cs_user):
     open_complaint.save()
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     # No resolution_notes set — should be blocked
@@ -292,6 +298,7 @@ def test_admin_resolve_with_notes(rf, open_complaint, appm_cs_user):
     cmp.save()
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     admin_inst.resolve_action(request, qs)
@@ -305,6 +312,7 @@ def test_admin_close_action(rf, open_complaint, appm_cs_user):
     open_complaint.save()
     request = rf.post("/")
     request.user = appm_cs_user
+    request._messages = _MSG
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     admin_inst.close_action(request, qs)
