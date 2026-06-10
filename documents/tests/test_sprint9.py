@@ -38,8 +38,8 @@ def appm_user(db):
 def member_state(db):
     from members.models import MemberState
     ms, _ = MemberState.objects.get_or_create(
-        iso_code="TZ",
-        defaults={"name": "Tanzania", "region": "ESA", "status": "ACTIVE"},
+        name="Tanzania",
+        defaults={"country": "Tanzania", "region": "ESA", "status": "ACTIVE"},
     )
     return ms
 
@@ -300,7 +300,7 @@ def test_ms_portal_queryset_scoped_to_own_ms(draft_doc, ms_user, rf):
     # Create a doc for a different MS
     from members.models import MemberState
     other_ms, _ = MemberState.objects.get_or_create(
-        iso_code="NG", defaults={"name": "Nigeria", "region": "WA", "status": "ACTIVE"}
+        name="Nigeria", defaults={"country": "Nigeria", "region": "WA", "status": "ACTIVE"}
     )
     Document.objects.create(
         title="Nigeria doc",

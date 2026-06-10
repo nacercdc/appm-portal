@@ -101,13 +101,13 @@ def order_to_delivery_cycle_time(member_state=None):
     from django.db.models import Avg, F, ExpressionWrapper, DurationField
     from shipments.models import Shipment
     qs = Shipment.objects.filter(
-        status="ARRIVED", arrived_at__isnull=False
+        status="ARRIVED", actual_arrival__isnull=False
     ).select_related("order")
     if member_state:
         qs = qs.filter(order__member_state=member_state)
     result = qs.annotate(
         cycle=ExpressionWrapper(
-            F("arrived_at") - F("order__created_at"),
+            F("actual_arrival") - F("order__created_at"),
             output_field=DurationField(),
         )
     ).aggregate(avg_cycle=Avg("cycle"))["avg_cycle"]
@@ -173,14 +173,14 @@ def shipment_on_time_rate(member_state=None):
     from django.db.models import F, Q
     qs = _shipment_qs(member_state).filter(
         status="ARRIVED",
-        arrived_at__isnull=False,
-        expected_delivery_date__isnull=False,
+        actual_arrival__isnull=False,
+        estimated_arrival__isnull=False,
     )
     total = qs.count()
     if not total:
         return None
     on_time = qs.filter(
-        arrived_at__date__lte=F("expected_delivery_date")
+        actual_arrival__lte=F("estimated_arrival")
     ).count()
     return _d(on_time / total * 100)
 
@@ -208,12 +208,12 @@ def average_transit_time(member_state=None):
     from django.db.models import Avg, F, ExpressionWrapper, DurationField
     qs = _shipment_qs(member_state).filter(
         status="ARRIVED",
-        dispatched_at__isnull=False,
-        arrived_at__isnull=False,
+        actual_dispatch_date__isnull=False,
+        actual_arrival__isnull=False,
     )
     result = qs.annotate(
         transit=ExpressionWrapper(
-            F("arrived_at") - F("dispatched_at"),
+            F("actual_arrival") - F("actual_dispatch_date"),
             output_field=DurationField(),
         )
     ).aggregate(avg=Avg("transit"))["avg"]

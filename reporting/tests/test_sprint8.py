@@ -89,7 +89,7 @@ def confirmed_order(db, ms_ke, product, appm_user):
     inq = Inquiry.objects.create(
         member_state=ms_ke, submitted_by=appm_user,
         title="Rpt Inquiry", description="Test",
-        expected_delivery_date=date(2026, 6, 30), status="ACCEPTED",
+        estimated_arrival=date(2026, 6, 30), status="ACCEPTED",
     )
     InquiryLineItem.objects.create(inquiry=inq, product=product,
                                    quantity_requested=100)
@@ -102,7 +102,7 @@ def confirmed_order(db, ms_ke, product, appm_user):
         unit_price=Decimal("1.00"))
     order = Order.objects.create(
         quotation=quo, member_state=ms_ke,
-        expected_delivery_date=date(2026, 5, 30),
+        estimated_arrival=date(2026, 5, 30),
         delivery_address="Nairobi",
         created_by=appm_user, status="CONFIRMED",
     )
@@ -114,7 +114,7 @@ def delivered_order(db, ms_ke, product, appm_user):
     inq = Inquiry.objects.create(
         member_state=ms_ke, submitted_by=appm_user,
         title="Rpt Inquiry 2", description="Test",
-        expected_delivery_date=date(2026, 6, 30), status="ACCEPTED",
+        estimated_arrival=date(2026, 6, 30), status="ACCEPTED",
     )
     InquiryLineItem.objects.create(inquiry=inq, product=product,
                                    quantity_requested=100)
@@ -127,7 +127,7 @@ def delivered_order(db, ms_ke, product, appm_user):
         unit_price=Decimal("1.00"))
     order = Order.objects.create(
         quotation=quo, member_state=ms_ke,
-        expected_delivery_date=date(2026, 5, 30),
+        estimated_arrival=date(2026, 5, 30),
         delivery_address="Nairobi",
         created_by=appm_user, status="DELIVERED",
     )
@@ -139,12 +139,12 @@ def arrived_shipment(db, confirmed_order, appm_user):
     shp = Shipment.objects.create(
         order=confirmed_order,
         member_state=confirmed_order.member_state,
-        expected_delivery_date=date(2026, 5, 30),
+        estimated_arrival=date(2026, 5, 30),
         carrier="DHL", created_by=appm_user, status="ARRIVED",
     )
-    shp.dispatched_at = timezone.now() - timezone.timedelta(days=15)
-    shp.arrived_at    = timezone.now() - timezone.timedelta(days=2)
-    shp.save(update_fields=["dispatched_at", "arrived_at"])
+    shp.actual_dispatch_date = timezone.now() - timezone.timedelta(days=15)
+    shp.actual_arrival    = timezone.now() - timezone.timedelta(days=2)
+    shp.save(update_fields=["actual_dispatch_date", "actual_arrival"])
     return shp
 
 
@@ -337,7 +337,7 @@ def test_complaint_resolution_rate(closed_complaint):
 @pytest.mark.django_db
 def test_shipment_on_time_rate(arrived_shipment):
     result = compute_kpi("shipment_on_time_rate")
-    # arrived_at is 2 days ago; expected_delivery_date is 2026-05-30
+    # actual_arrival is 2 days ago; estimated_arrival is 2026-05-30
     # result is either a percent or None depending on date comparison
     assert result is None or isinstance(result, Decimal)
 
