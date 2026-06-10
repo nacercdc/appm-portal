@@ -53,6 +53,9 @@ demo: ## Load demo data (seed_groups + seed_demo). Run after `make migrate`.
 	docker compose run --rm web python manage.py seed_groups
 	docker compose run --rm web python manage.py seed_demo
 
+axes-reset: ## Reset Azure Storage emulator (Azurite) data
+	docker compose exec web python manage.py axes_reset
+
 reset-demo: ## Wipe database and reload fresh demo data
 	docker compose down -v
 	docker compose up -d db redis azurite

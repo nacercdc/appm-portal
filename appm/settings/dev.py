@@ -16,3 +16,4 @@ MIDDLEWARE  = ["debug_toolbar.middleware.DebugToolbarMiddleware"] + MIDDLEWARE  
 INTERNAL_IPS = ["127.0.0.1"]
 
 CELERY_TASK_ALWAYS_EAGER = True   # run tasks synchronously in dev
+AXES_ENABLED = False
