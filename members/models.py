@@ -27,8 +27,17 @@ class MemberState(models.Model):
     primary_contact_name  = models.CharField(max_length=200, blank=True)
     primary_contact_email = models.EmailField(blank=True)
     primary_contact_phone = models.CharField(max_length=50, blank=True)
+    class AgreementStatus(models.TextChoices):
+        PENDING  = "PENDING",  _("Pending Acceptance")
+        ACCEPTED = "ACCEPTED", _("Accepted")
+
     base_currency = models.CharField(max_length=3, default="USD",
                                      help_text="ISO 4217 — e.g. USD, EUR (ADL-030)")
+    agreement_status = models.CharField(
+        max_length=20, choices=AgreementStatus.choices,
+        default=AgreementStatus.PENDING,
+        help_text="Current agreement acceptance status (M02 gate — BR-WF002-02)"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -39,6 +48,11 @@ class MemberState(models.Model):
 
     def __str__(self):
         return f"{self.ms_id} — {self.name}"
+
+    def has_accepted_agreement(self):
+        """Returns True if this MS has an accepted agreement for the current version.
+        Used as gate for WF-005 inquiry submission (BR-WF002-02)."""
+        return self.agreement_status == self.AgreementStatus.ACCEPTED
 
     def save(self, *args, **kwargs):
         if not self.ms_id:
