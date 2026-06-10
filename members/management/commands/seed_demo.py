@@ -1,0 +1,382 @@
+"""
+python manage.py seed_demo
+---------------------------
+Populates the database with realistic demo data for local exploration.
+Safe to run after seed_groups. Idempotent.
+
+Creates:
+  - 5 Member States (Kenya, Nigeria, Ethiopia, Ghana, Senegal)
+  - 2-3 Delivery Addresses per MS
+  - 1 user per role per MS (7 MS roles × 5 MS = 35 MS users)
+  - 6 APPM staff users (one per APPM role)
+  - FX rates for USD/EUR/KES/NGN/ETB/GHS/XOF
+  - 10 sample Notifications per MS procurement officer
+  - 20 sample AuditLog entries showing a typical workflow trail
+"""
+from django.contrib.auth.models import Group
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+from datetime import date, timedelta
+from decimal import Decimal
+
+DEMO_PASS = "Demo@APPM2026"
+
+MEMBER_STATES = [
+    {
+        "name": "Kenya",
+        "country": "Kenya",
+        "region": "East Africa",
+        "base_currency": "USD",
+        "status": "ACTIVE",
+        "primary_contact_name": "Dr. Amina Odhiambo",
+        "primary_contact_email": "a.odhiambo@health.go.ke",
+        "primary_contact_phone": "+254 20 271 7077",
+        "addresses": [
+            {"label": "Kenya Medical Supplies Authority — Nairobi",
+             "street": "Cove Court, 1st Ngong Avenue",
+             "city": "Nairobi", "country": "Kenya", "postal_code": "00202",
+             "contact_name": "Peter Kamau", "contact_phone": "+254 720 000001", "is_default": True},
+            {"label": "Coast General Hospital Stores — Mombasa",
+             "street": "Hospital Road", "city": "Mombasa", "country": "Kenya",
+             "contact_name": "Fatuma Ali", "contact_phone": "+254 720 000002", "is_default": False},
+        ],
+        "users": [
+            ("ke_proc_01",    "Grace",    "Wanjiku",   "ms_procurement"),
+            ("ke_finance_01", "James",    "Otieno",    "ms_finance"),
+            ("ke_consign_01", "Samuel",   "Mutua",     "ms_consignee"),
+            ("ke_qa_01",      "Dr. Lena", "Njoroge",   "ms_inspection"),
+            ("ke_it_01",      "Brian",    "Karanja",   "ms_it"),
+            ("ke_auth_01",    "Prof. Alice","Mwangi",  "ms_authoriser"),
+            ("ke_admin_01",   "Rose",     "Kimani",    "ms_admin"),
+        ],
+    },
+    {
+        "name": "Nigeria",
+        "country": "Nigeria",
+        "region": "West Africa",
+        "base_currency": "USD",
+        "status": "ACTIVE",
+        "primary_contact_name": "Dr. Chukwuemeka Obi",
+        "primary_contact_email": "c.obi@health.gov.ng",
+        "primary_contact_phone": "+234 9 523 0010",
+        "addresses": [
+            {"label": "National Agency for Food & Drug Administration — Abuja",
+             "street": "Plot 2032, Olusegun Obasanjo Way",
+             "city": "Abuja", "country": "Nigeria", "postal_code": "900108",
+             "contact_name": "Tunde Adeyemi", "contact_phone": "+234 803 000001", "is_default": True},
+            {"label": "Lagos State Central Medical Stores",
+             "street": "8 Harvey Road, Yaba",
+             "city": "Lagos", "country": "Nigeria",
+             "contact_name": "Ngozi Okafor", "contact_phone": "+234 803 000002", "is_default": False},
+        ],
+        "users": [
+            ("ng_proc_01",    "Adaeze",   "Nwosu",     "ms_procurement"),
+            ("ng_finance_01", "Emeka",    "Eze",       "ms_finance"),
+            ("ng_consign_01", "Bola",     "Adesanya",  "ms_consignee"),
+            ("ng_qa_01",      "Dr. Kemi", "Adeleke",   "ms_inspection"),
+            ("ng_it_01",      "Seun",     "Oladipo",   "ms_it"),
+            ("ng_auth_01",    "Prof. Ngozi","Uzoma",   "ms_authoriser"),
+            ("ng_admin_01",   "Chioma",   "Ihejirika", "ms_admin"),
+        ],
+    },
+    {
+        "name": "Ethiopia",
+        "country": "Ethiopia",
+        "region": "East Africa",
+        "base_currency": "USD",
+        "status": "ACTIVE",
+        "primary_contact_name": "Dr. Tigist Haile",
+        "primary_contact_email": "t.haile@moh.gov.et",
+        "primary_contact_phone": "+251 11 551 7011",
+        "addresses": [
+            {"label": "Ethiopian Pharmaceuticals Supply Service — Addis Ababa",
+             "street": "Bole Sub-City, Woreda 3",
+             "city": "Addis Ababa", "country": "Ethiopia",
+             "contact_name": "Abebe Girma", "contact_phone": "+251 911 000001", "is_default": True},
+        ],
+        "users": [
+            ("et_proc_01",    "Hiwot",    "Tadesse",   "ms_procurement"),
+            ("et_finance_01", "Dawit",    "Bekele",    "ms_finance"),
+            ("et_consign_01", "Meseret",  "Alemu",     "ms_consignee"),
+            ("et_qa_01",      "Dr. Yonas","Tesfaye",   "ms_inspection"),
+            ("et_it_01",      "Eyasu",    "Hailu",     "ms_it"),
+            ("et_auth_01",    "Ato Girma","Wolde",     "ms_authoriser"),
+            ("et_admin_01",   "Selamawit","Kebede",    "ms_admin"),
+        ],
+    },
+    {
+        "name": "Ghana",
+        "country": "Ghana",
+        "region": "West Africa",
+        "base_currency": "USD",
+        "status": "ACTIVE",
+        "primary_contact_name": "Dr. Kwame Asante",
+        "primary_contact_email": "k.asante@moh.gov.gh",
+        "primary_contact_phone": "+233 30 266 5421",
+        "addresses": [
+            {"label": "Centre for Plant Medicine Research — Accra",
+             "street": "Dodowa Road, Mampong-Akuapem",
+             "city": "Accra", "country": "Ghana",
+             "contact_name": "Ama Owusu", "contact_phone": "+233 244 000001", "is_default": True},
+        ],
+        "users": [
+            ("gh_proc_01",    "Akosua",   "Mensah",    "ms_procurement"),
+            ("gh_finance_01", "Kofi",     "Boateng",   "ms_finance"),
+            ("gh_consign_01", "Abena",    "Amoah",     "ms_consignee"),
+            ("gh_qa_01",      "Dr. Yaa",  "Asiedu",    "ms_inspection"),
+            ("gh_it_01",      "Kweku",    "Ansah",     "ms_it"),
+            ("gh_auth_01",    "Prof. Esi","Adjei",     "ms_authoriser"),
+            ("gh_admin_01",   "Afua",     "Quaye",     "ms_admin"),
+        ],
+    },
+    {
+        "name": "Senegal",
+        "country": "Senegal",
+        "region": "West Africa",
+        "base_currency": "USD",
+        "status": "PENDING",
+        "primary_contact_name": "Dr. Aminata Diallo",
+        "primary_contact_email": "a.diallo@sante.gouv.sn",
+        "primary_contact_phone": "+221 33 869 4500",
+        "addresses": [
+            {"label": "Pharmacie Nationale d'Approvisionnement — Dakar",
+             "street": "Route des Brasseries, Zone Industrielle",
+             "city": "Dakar", "country": "Senegal",
+             "contact_name": "Moussa Diop", "contact_phone": "+221 77 000001", "is_default": True},
+        ],
+        "users": [
+            ("sn_proc_01",    "Fatou",    "Ndiaye",    "ms_procurement"),
+            ("sn_finance_01", "Ibrahima", "Fall",      "ms_finance"),
+            ("sn_auth_01",    "Prof. Cheikh","Diagne", "ms_authoriser"),
+            ("sn_admin_01",   "Mariama",  "Sow",       "ms_admin"),
+        ],
+    },
+]
+
+APPM_USERS = [
+    ("appm_cs_demo",       "Sophie",    "Müller",   "appm_cs",          True),
+    ("appm_proc_demo",     "Jean",      "Dupont",   "appm_procurement", True),
+    ("appm_fin_demo",      "Olumide",   "Adeyemi",  "appm_finance",     True),
+    ("appm_qa_demo",       "Dr. Priya", "Sharma",   "appm_qa",          True),
+    ("appm_senior_demo",   "Dr. David", "Mwenda",   "appm_senior",      True),
+    ("appm_admin_demo",    "Claire",    "Leblanc",  "appm_admin",       True),
+]
+
+FX_RATES = [
+    # from_currency, to_currency, rate, effective_date_offset_days
+    ("EUR", "USD", Decimal("1.0850"), 0),
+    ("KES", "USD", Decimal("0.00775"), 0),
+    ("NGN", "USD", Decimal("0.000653"), 0),
+    ("ETB", "USD", Decimal("0.01780"), 0),
+    ("GHS", "USD", Decimal("0.06520"), 0),
+    ("XOF", "USD", Decimal("0.001650"), 0),
+    ("USD", "EUR", Decimal("0.9217"), 0),
+    ("USD", "KES", Decimal("129.03"), 0),
+    ("USD", "NGN", Decimal("1531.00"), 0),
+    # Historical rates (30 days ago) for FX history demo
+    ("EUR", "USD", Decimal("1.0790"), -30),
+    ("KES", "USD", Decimal("0.00770"), -30),
+    ("NGN", "USD", Decimal("0.000640"), -30),
+]
+
+NOTIFICATION_TEMPLATES = [
+    ("INQUIRY_ACKNOWLEDGED", "Inquiry INQ-2026-001 Acknowledged",
+     "Your inquiry INQ-2026-001 for Amoxicillin 500mg has been acknowledged by APPM and is under review."),
+    ("QUOTATION_ISSUED", "Quotation QUO-2026-001 Issued",
+     "A quotation has been issued for your inquiry INQ-2026-001. Please review and respond within 30 days."),
+    ("QUOTATION_EXPIRY_WARNING", "Quotation QUO-2026-001 Expires in 6 Days",
+     "Your quotation QUO-2026-001 is due to expire on 16 June 2026. Please confirm acceptance before the deadline."),
+    ("ORDER_STATUS_UPDATE", "Order ORD-2026-001 — PO Placed",
+     "APPM has placed a purchase order with the supplier for ORD-2026-001. Estimated production lead time: 8 weeks."),
+    ("SHIPMENT_DISPATCHED", "Shipment SHP-2026-001 Dispatched",
+     "Your order ORD-2026-001 has been dispatched. AWB: ETH-2026-00445. ETA: 28 June 2026."),
+    ("SHIPMENT_DELAY", "Shipment SHP-2026-001 — Delay Notification",
+     "APPM has flagged a delay on shipment SHP-2026-001. New estimated delivery: 5 July 2026. Reason: Customs clearance."),
+    ("AGREEMENT_NEW_VERSION", "New T&Cs Agreement Available — Action Required",
+     "APPM has published a new version of the MoU/T&Cs (v2.1). You must accept the updated agreement before placing new inquiries."),
+    ("COMPLAINT_UPDATE", "Complaint CMP-2026-001 — Resolution Proposed",
+     "APPM has proposed a resolution for complaint CMP-2026-001 regarding ORD-2026-001. Please review and confirm."),
+    ("FUNDING_LOW_BALANCE", "Funding Account — Low Balance Alert",
+     "Your funding account balance (USD 48,200) is below the alert threshold. Please contact APPM Finance to arrange additional funding."),
+    ("SYSTEM_WELCOME", "Welcome to the APPM Member-State Portal",
+     "Your account has been activated. You can now browse the product catalogue, submit inquiries, and track your orders."),
+]
+
+
+class Command(BaseCommand):
+    help = "Seed rich demo data for local exploration (idempotent)"
+
+    def handle(self, *args, **options):
+        from members.models import MemberState, DeliveryAddress, User
+        from notifications.models import AuditLog, Notification
+        from funding.models import FXRate
+
+        self.stdout.write(self.style.MIGRATE_HEADING("\n=== APPM Demo Data Seed ===\n"))
+
+        # ── 1. Member States + Addresses ─────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("Member States & Addresses"))
+        ms_map = {}
+        for ms_data in MEMBER_STATES:
+            addresses = ms_data.pop("addresses")
+            users_data = ms_data.pop("users")
+            ms, created = MemberState.objects.get_or_create(
+                name=ms_data["name"], defaults=ms_data,
+            )
+            ms_map[ms_data["name"]] = (ms, users_data)
+            tag = "✓ Created" if created else "  Exists "
+            self.stdout.write(f"  {tag}  {ms.ms_id}  {ms.name} [{ms.status}]")
+
+            for addr in addresses:
+                DeliveryAddress.objects.get_or_create(
+                    member_state=ms, label=addr["label"], defaults=addr,
+                )
+
+        # ── 2. APPM Staff Users ───────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nAPPM Staff Users"))
+        appm_cs_user = None
+        for username, fname, lname, group_name, is_appm in APPM_USERS:
+            try:
+                group = Group.objects.get(name=group_name)
+            except Group.DoesNotExist:
+                self.stderr.write(f"  WARN: group '{group_name}' not found — run seed_groups first")
+                continue
+            user, created = User.objects.get_or_create(
+                username=username,
+                defaults=dict(first_name=fname, last_name=lname,
+                              is_appm_staff=is_appm, must_change_password=False,
+                              is_active=True, email=f"{username}@appm.africacdc.org"),
+            )
+            if created:
+                user.set_password(DEMO_PASS)
+                user.save()
+                user.groups.set([group])
+            if group_name == "appm_cs":
+                appm_cs_user = user
+            tag = "✓ Created" if created else "  Exists "
+            self.stdout.write(f"  {tag}  {username}  [{group_name}]  {fname} {lname}")
+
+        # ── 3. MS Users ───────────────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nMember State Users"))
+        proc_users = []
+        for ms_name, (ms, users_data) in ms_map.items():
+            for username, fname, lname, group_name in users_data:
+                try:
+                    group = Group.objects.get(name=group_name)
+                except Group.DoesNotExist:
+                    continue
+                user, created = User.objects.get_or_create(
+                    username=username,
+                    defaults=dict(first_name=fname, last_name=lname,
+                                  member_state=ms, is_appm_staff=False,
+                                  must_change_password=False, is_active=True,
+                                  email=f"{username}@{ms.country.lower().replace(' ','')}.demo"),
+                )
+                if created:
+                    user.set_password(DEMO_PASS)
+                    user.save()
+                    user.groups.set([group])
+                if group_name == "ms_procurement":
+                    proc_users.append(user)
+                tag = "✓ Created" if created else "  Exists "
+                self.stdout.write(f"  {tag}  {username}  [{ms.ms_id}]  {fname} {lname}")
+
+        # ── 4. FX Rates ───────────────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nFX Rates"))
+        fx_user = User.objects.filter(groups__name="appm_finance").first()
+        created_count = 0
+        for from_cur, to_cur, rate, offset in FX_RATES:
+            eff_date = date.today() + timedelta(days=offset)
+            _, created = FXRate.objects.get_or_create(
+                from_currency=from_cur, to_currency=to_cur, effective_date=eff_date,
+                defaults=dict(rate=rate, entered_by=fx_user),
+            )
+            if created:
+                created_count += 1
+        self.stdout.write(f"  {created_count} FX rates created ({len(FX_RATES)} total entries)")
+
+        # ── 5. Notifications ─────────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nNotifications"))
+        notif_count = 0
+        for proc_user in proc_users[:3]:   # Kenya, Nigeria, Ethiopia procurement officers
+            for i, (ntype, subject, message) in enumerate(NOTIFICATION_TEMPLATES):
+                _, created = Notification.objects.get_or_create(
+                    recipient=proc_user,
+                    notification_type=ntype,
+                    defaults=dict(
+                        subject=subject,
+                        message=message,
+                        entity_type="Inquiry" if "INQ" in message else
+                                    "Quotation" if "QUO" in message else
+                                    "Order" if "ORD" in message else
+                                    "Shipment" if "SHP" in message else "System",
+                        channel="BOTH",
+                        is_read=(i > 4),   # first 5 unread, rest read
+                    ),
+                )
+                if created:
+                    notif_count += 1
+        self.stdout.write(f"  {notif_count} notifications created")
+
+        # ── 6. Audit Log trail ────────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nAudit Log (demo workflow trail)"))
+        ke_ms = ms_map["Kenya"][0]
+        ke_proc = User.objects.filter(username="ke_proc_01").first()
+        ke_auth = User.objects.filter(username="ke_auth_01").first()
+        appm_cs = appm_cs_user or User.objects.filter(is_appm_staff=True).first()
+
+        trail = [
+            (AuditLog.EventType.CREATE,  "MemberState", ke_ms.pk,    ke_ms.ms_id,    appm_cs,  "MS profile created"),
+            (AuditLog.EventType.STATUS,  "MemberState", ke_ms.pk,    ke_ms.ms_id,    appm_cs,  "Status: PENDING → ACTIVE"),
+            (AuditLog.EventType.INVITE,  "User",        1,           "ke_proc_01",   appm_cs,  "Login invite sent"),
+            (AuditLog.EventType.LOGIN,   "User",        1,           "ke_proc_01",   ke_proc,  "First login"),
+            (AuditLog.EventType.CREATE,  "Inquiry",     1,           "INQ-2026-001", ke_proc,  "Inquiry submitted: Amoxicillin 500mg ×50,000"),
+            (AuditLog.EventType.UPLOAD,  "Inquiry",     1,           "INQ-2026-001", ke_proc,  "Procurement plan attached"),
+            (AuditLog.EventType.STATUS,  "Inquiry",     1,           "INQ-2026-001", appm_cs,  "Status: SUBMITTED → ACKNOWLEDGED"),
+            (AuditLog.EventType.STATUS,  "Inquiry",     1,           "INQ-2026-001", appm_cs,  "Status: ACKNOWLEDGED → UNDER REVIEW"),
+            (AuditLog.EventType.CREATE,  "Quotation",   1,           "QUO-2026-001", appm_cs,  "Quotation drafted for INQ-2026-001"),
+            (AuditLog.EventType.APPROVE, "Quotation",   1,           "QUO-2026-001", appm_cs,  "APPM-R05 internal approval granted"),
+            (AuditLog.EventType.STATUS,  "Quotation",   1,           "QUO-2026-001", appm_cs,  "Status: DRAFT → ISSUED — email sent to MS"),
+            (AuditLog.EventType.UPLOAD,  "Quotation",   1,           "QUO-2026-001", ke_auth,  "Signed acceptance letter uploaded"),
+            (AuditLog.EventType.APPROVE, "Quotation",   1,           "QUO-2026-001", ke_auth,  "MS-R06 acceptance confirmed"),
+            (AuditLog.EventType.CREATE,  "SupplyOrder", 1,           "ORD-2026-001", appm_cs,  "Supply order auto-created from quotation acceptance"),
+            (AuditLog.EventType.STATUS,  "SupplyOrder", 1,           "ORD-2026-001", appm_cs,  "Status: CREATED → PO PLACED (PO#: APPM-2026-0071)"),
+            (AuditLog.EventType.STATUS,  "SupplyOrder", 1,           "ORD-2026-001", appm_cs,  "Status: PO PLACED → SUPPLIER CONFIRMED"),
+            (AuditLog.EventType.STATUS,  "SupplyOrder", 1,           "ORD-2026-001", appm_cs,  "Status: SUPPLIER CONFIRMED → IN PRODUCTION"),
+            (AuditLog.EventType.CREATE,  "Shipment",    1,           "SHP-2026-001", appm_cs,  "Shipment created — AWB: ETH-2026-00445"),
+            (AuditLog.EventType.STATUS,  "Shipment",    1,           "SHP-2026-001", appm_cs,  "Status: PREPARED → IN TRANSIT"),
+            (AuditLog.EventType.STATUS,  "Shipment",    1,           "SHP-2026-001", appm_cs,  "Status: IN TRANSIT → DELAYED (Customs clearance)"),
+        ]
+
+        log_count = 0
+        # Only create if audit log is still sparse
+        if AuditLog.objects.count() < 5:
+            for event_type, entity_type, entity_id, entity_ref, user, notes in trail:
+                AuditLog.objects.create(
+                    event_type=event_type,
+                    entity_type=entity_type,
+                    entity_id=str(entity_id),
+                    entity_ref=entity_ref,
+                    user=user,
+                    notes=notes,
+                )
+                log_count += 1
+        self.stdout.write(f"  {log_count} audit log entries created")
+
+        # ── Summary ───────────────────────────────────────────────
+        from members.models import MemberState, User
+        self.stdout.write("\n" + "─" * 50)
+        self.stdout.write(self.style.SUCCESS(
+            f"  Demo data ready!\n"
+            f"  Member States : {MemberState.objects.count()}\n"
+            f"  Users         : {User.objects.count()}\n"
+            f"  FX Rates      : {FXRate.objects.count()}\n"
+            f"  Notifications : {Notification.objects.count()}\n"
+            f"  Audit entries : {AuditLog.objects.count()}\n"
+            f"\n  Password for all demo accounts: {DEMO_PASS}\n"
+        ))
+        self.stdout.write(self.style.MIGRATE_LABEL(
+            "  APPM Back-Office : http://localhost:8000/admin/\n"
+            "  MS Portal        : http://localhost:8000/portal/\n"
+            "  Login as APPM    : appm_cs_demo / appm_admin_demo / etc.\n"
+            "  Login as MS-KE   : ke_proc_01 / ke_admin_01 / etc.\n"
+        ))
