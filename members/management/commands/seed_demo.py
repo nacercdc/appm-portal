@@ -210,6 +210,8 @@ class Command(BaseCommand):
         from members.models import MemberState, DeliveryAddress, User
         from notifications.models import AuditLog, Notification
         from funding.models import FXRate
+        from agreements.models import AgreementVersion, MSAgreementAcceptance
+        from catalogue.models import ProductCategory, Product
 
         self.stdout.write(self.style.MIGRATE_HEADING("\n=== APPM Demo Data Seed ===\n"))
 
@@ -363,6 +365,118 @@ class Command(BaseCommand):
                 log_count += 1
         self.stdout.write(f"  {log_count} audit log entries created")
 
+        # ── 7. Agreement Version & Acceptances ───────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nAgreement Versions & Acceptances"))
+        agr_version, agr_created = AgreementVersion.objects.get_or_create(
+            version_id="AGR-v1.0-2026",
+            defaults=dict(
+                title="APPM Platform Agreement 2026",
+                document="agreements/APPM-Platform-Agreement-2026.pdf",
+                summary_notes="Initial platform agreement for APPM startup phase.",
+                effective_date="2026-01-01",
+                is_current=True,
+                status="PUBLISHED",
+                published_at="2026-01-01 00:00:00+00:00",
+                published_by=appm_cs_user,
+                created_by=appm_cs_user,
+            ),
+        )
+        tag = "+" if agr_created else "="
+        self.stdout.write(f"  {tag}  {agr_version.version_id}  [{agr_version.status}]")
+
+        # Active MS that have accepted: KE, NG, ET, GH (not SN — Pending)
+        accepting_ms = ["Kenya", "Nigeria", "Ethiopia", "Ghana (Active)"]
+        acc_count = 0
+        for ms_name, (ms_obj, _) in ms_map.items():
+            if ms_name not in accepting_ms:
+                continue
+            # Find the MS-R06 (ke_auth_01 / ng_auth_01 / etc.)
+            ms_short = {
+                "Kenya": "ke", "Nigeria": "ng",
+                "Ethiopia": "et", "Ghana (Active)": "gh",
+            }[ms_name]
+            auth_user = User.objects.filter(username=f"{ms_short}_auth_01").first()
+            if not auth_user:
+                continue
+            if not MSAgreementAcceptance.objects.filter(
+                member_state=ms_obj, agreement_version=agr_version
+            ).exists():
+                MSAgreementAcceptance.objects.create(
+                    member_state=ms_obj,
+                    agreement_version=agr_version,
+                    accepted_by=auth_user,
+                    accepted_ip="127.0.0.1",
+                    document_viewed=True,
+                )
+                acc_count += 1
+        self.stdout.write(f"  {acc_count} acceptance records created")
+
+        # ── 8. Product Catalogue ─────────────────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nProduct Catalogue"))
+        appm_proc = User.objects.filter(groups__name="appm_procurement").first() or appm_cs_user
+
+        CATEGORIES = [
+            ("CAT-001", "Essential Medicines",    "Core essential medicines list products"),
+            ("CAT-002", "Vaccines",               "Vaccines and immunisation products"),
+            ("CAT-003", "Medical Devices",        "Diagnostic and medical devices"),
+            ("CAT-004", "Health Commodities",     "Reproductive health and nutrition commodities"),
+        ]
+        cat_map = {}
+        for code, name, desc in CATEGORIES:
+            cat, _ = ProductCategory.objects.get_or_create(
+                code=code, defaults=dict(name=name, description=desc)
+            )
+            cat_map[code] = cat
+        self.stdout.write(f"  {len(CATEGORIES)} categories")
+
+        PRODUCTS = [
+            # (product_id, name, cat_code, therapeutic_area, formulation, pack_size, uom, who_pq)
+            ("PROD-001", "Amoxicillin 500mg",          "CAT-001", "Anti-bacterials",    "Capsule 500mg",              "1000 capsules/bottle",  "Capsule",  "PREQUALIFIED"),
+            ("PROD-002", "Artemether/Lumefantrine",    "CAT-001", "Anti-malarials",     "Tablet 20mg/120mg",          "24 tablets/blister",    "Tablet",   "PREQUALIFIED"),
+            ("PROD-003", "Cotrimoxazole 480mg",        "CAT-001", "Anti-bacterials",    "Tablet 480mg",               "1000 tablets/bottle",   "Tablet",   "PREQUALIFIED"),
+            ("PROD-004", "Metronidazole 500mg",        "CAT-001", "Anti-protozoals",    "Tablet 500mg",               "500 tablets/bottle",    "Tablet",   "PREQUALIFIED"),
+            ("PROD-005", "Paracetamol 500mg",          "CAT-001", "Analgesics",         "Tablet 500mg",               "1000 tablets/bottle",   "Tablet",   "NOT_APPLICABLE"),
+            ("PROD-006", "Oral Rehydration Salts",     "CAT-001", "Electrolytes",       "Sachet 20.5g",               "200 sachets/box",       "Sachet",   "PREQUALIFIED"),
+            ("PROD-007", "Zinc Sulfate 20mg",          "CAT-001", "Micronutrients",     "Tablet 20mg (dispersible)",  "100 tablets/bottle",    "Tablet",   "PREQUALIFIED"),
+            ("PROD-008", "Tenofovir/Lamivudine/DTG",   "CAT-001", "HIV/AIDS",           "Tablet 300/300/50mg",        "30 tablets/bottle",     "Tablet",   "PREQUALIFIED"),
+            ("PROD-009", "Rifampicin/Isoniazid combo", "CAT-001", "Tuberculosis",       "Tablet 150/75mg",            "168 tablets/bottle",    "Tablet",   "PREQUALIFIED"),
+            ("PROD-010", "Magnesium Sulfate 500mg/ml", "CAT-001", "Obstetrics",         "Injection 500mg/ml",         "10 ampoules/box",       "Ampoule",  "PREQUALIFIED"),
+            ("PROD-011", "Pentavalent Vaccine (DPT-HepB-Hib)", "CAT-002", "Vaccines",  "Injection 0.5ml",            "10 doses/vial",         "Vial",     "PREQUALIFIED"),
+            ("PROD-012", "Measles-Rubella Vaccine",   "CAT-002", "Vaccines",           "Lyophilised injection",      "10 doses/vial",         "Vial",     "PREQUALIFIED"),
+            ("PROD-013", "Yellow Fever Vaccine",      "CAT-002", "Vaccines",           "Lyophilised injection",      "10 doses/vial",         "Vial",     "PREQUALIFIED"),
+            ("PROD-014", "Meningococcal A Vaccine",   "CAT-002", "Vaccines",           "Lyophilised injection",      "10 doses/vial",         "Vial",     "PREQUALIFIED"),
+            ("PROD-015", "HPV Vaccine (quadrivalent)","CAT-002", "Vaccines",           "Injection 0.5ml",            "10 doses/vial",         "Vial",     "PREQUALIFIED"),
+            ("PROD-016", "Rapid Diagnostic Test — Malaria (RDT)", "CAT-003", "Diagnostics", "Cassette test kit",    "25 tests/kit",          "Kit",      "PREQUALIFIED"),
+            ("PROD-017", "HIV Rapid Test (1st/2nd line)", "CAT-003", "Diagnostics",    "Cassette test kit",          "30 tests/kit",          "Kit",      "PREQUALIFIED"),
+            ("PROD-018", "Blood Glucose Meter",       "CAT-003", "Diagnostics",        "Device + 50 strips",         "1 unit/box",            "Unit",     "NOT_APPLICABLE"),
+            ("PROD-019", "Male Condoms",              "CAT-004", "Reproductive Health", "Latex condom",              "144 condoms/box",        "Piece",    "NOT_APPLICABLE"),
+            ("PROD-020", "Injectable Contraceptive (DMPA-SC)", "CAT-004", "Reproductive Health", "Injection 104mg/0.65ml", "1 prefilled syringe", "Syringe", "PREQUALIFIED"),
+            ("PROD-021", "Micronutrient Powder (MNP)", "CAT-004", "Nutrition",         "Sachet 1g",                  "30 sachets/box",        "Sachet",   "PREQUALIFIED"),
+            ("PROD-022", "Ready-to-Use Therapeutic Food (RUTF)", "CAT-004", "Nutrition", "Paste sachet 92g",         "150 sachets/box",       "Sachet",   "PREQUALIFIED"),
+        ]
+
+        prod_count = 0
+        for pid, name, cat_code, ta, form, pack, uom, who_pq in PRODUCTS:
+            prod, created = Product.objects.get_or_create(
+                product_id=pid,
+                defaults=dict(
+                    name=name,
+                    category=cat_map[cat_code],
+                    therapeutic_area=ta,
+                    formulation=form,
+                    pack_size=pack,
+                    unit_of_measure=uom,
+                    who_pq_status=who_pq,
+                    status="ACTIVE",
+                    published_at="2026-01-15 00:00:00+00:00",
+                    published_by=appm_proc,
+                    created_by=appm_proc,
+                ),
+            )
+            if created:
+                prod_count += 1
+        self.stdout.write(f"  {prod_count} products created ({len(PRODUCTS)} total in catalogue)")
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -373,6 +487,8 @@ class Command(BaseCommand):
             f"  FX Rates      : {FXRate.objects.count()}\n"
             f"  Notifications : {Notification.objects.count()}\n"
             f"  Audit entries : {AuditLog.objects.count()}\n"
+            f"  Agreement vers: {AgreementVersion.objects.count()}\n"
+            f"  Products      : {Product.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
