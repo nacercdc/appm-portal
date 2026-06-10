@@ -75,7 +75,8 @@ class ProductShortlistAPPMAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "product__name", "product__product_id")
     readonly_fields = ("user", "product", "created_at")
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
 
 
@@ -142,7 +143,8 @@ class ProductMSAdmin(CatalogueAgreementGateMixin, admin.ModelAdmin):
         )
     shortlist_product.short_description = "Add selected products to my shortlist (draft only)"
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
 
@@ -159,5 +161,6 @@ class ProductShortlistMSAdmin(admin.ModelAdmin):
             return qs
         return qs.filter(user=request.user)
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False

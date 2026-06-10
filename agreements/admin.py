@@ -64,7 +64,8 @@ class MSAgreementAcceptanceAPPMAdmin(admin.ModelAdmin):
     readonly_fields = [f.name for f in MSAgreementAcceptance._meta.fields]
     ordering = ("-accepted_at",)
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
 
@@ -160,7 +161,8 @@ class AgreementVersionMSAdmin(admin.ModelAdmin):
         )
     accept_agreement.short_description = "Accept current agreement on behalf of my Member State"
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
 
@@ -172,6 +174,7 @@ class MSAgreementAcceptanceMSAdmin(MSAgreementIsolationMixin, admin.ModelAdmin):
     readonly_fields = [f.name for f in MSAgreementAcceptance._meta.fields]
     ordering = ("-accepted_at",)
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False

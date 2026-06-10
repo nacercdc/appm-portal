@@ -199,7 +199,9 @@ class TestAgreementVersionFSM:
         )
         v2.publish()
         v2.save()
-        v1.refresh_from_db()
+        from agreements.models import AgreementVersion as AV
+        v1 = AV.objects.get(pk=v1.pk)
+        v2 = AV.objects.get(pk=v2.pk)
         assert v1.is_current is False
         assert v2.is_current is True
 

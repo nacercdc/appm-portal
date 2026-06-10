@@ -19,7 +19,8 @@ class AuditLogAPPMAdmin(admin.ModelAdmin):
     ordering      = ("-timestamp",)
     date_hierarchy = "timestamp"
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
 
@@ -43,6 +44,7 @@ class NotificationMSAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).filter(recipient=request.user)
 
-    def has_add_permission(self, request):    return False
+    def has_view_permission(self, request, obj=None):  return True
+    def has_add_permission(self, request):             return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False

@@ -25,6 +25,7 @@ django-debug-toolbar>=4.3
 factory-boy>=3.3
 pytest-django>=4.8
 coverage>=7.4
+pytest-cov>=5.0
 ruff>=0.4
 
 # Localisation
