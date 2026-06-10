@@ -443,7 +443,7 @@ def test_ms_portal_receipt_submit_requires_consignee_role(
     admin_inst = ReceiptNoteMSAdmin(ReceiptNote, ms_portal)
     qs = ReceiptNote.objects.filter(pk=draft_receipt.pk)
     admin_inst.submit_action(request, qs)
-    draft_receipt.refresh_from_db()
+    draft_receipt = ReceiptNote.objects.get(pk=draft_receipt.pk)
     assert draft_receipt.status == ReceiptNote.Status.DRAFT
 
 
@@ -487,5 +487,5 @@ def test_ms_portal_inspection_submit_requires_qa_role(
     admin_inst = InspectionReportMSAdmin(InspectionReport, ms_portal)
     qs = InspectionReport.objects.filter(pk=ins.pk)
     admin_inst.submit_action(request, qs)
-    ins.refresh_from_db()
+    ins = InspectionReport.objects.get(pk=ins.pk)
     assert ins.status == InspectionReport.Status.DRAFT

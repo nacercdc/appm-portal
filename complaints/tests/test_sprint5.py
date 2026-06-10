@@ -257,7 +257,7 @@ def test_admin_investigate_action_requires_appm_cs(rf, open_complaint, ms_user):
     admin_inst = ComplaintAdmin(Complaint, appm_admin)
     qs = Complaint.objects.filter(pk=open_complaint.pk)
     admin_inst.investigate_action(request, qs)
-    open_complaint.refresh_from_db()
+    open_complaint = Complaint.objects.get(pk=open_complaint.pk)
     assert open_complaint.status == Complaint.Status.OPEN
 
 
