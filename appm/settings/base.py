@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "documents",
     "notifications",
     "workflow",
+    "reporting",
 ]
 
 MIDDLEWARE = [

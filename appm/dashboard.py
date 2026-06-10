@@ -12,6 +12,37 @@ Both return a dict that is merged into the admin index template context.
 from django.db.models import Count, Q
 
 
+def _latest_kpi_tiles(member_state=None):
+    """
+    Return the latest KPISnapshot for each active KPI (scoped by member_state).
+    Returns a list of dicts suitable for template rendering.
+    Silently returns [] if the reporting app tables don't exist yet.
+    """
+    try:
+        from reporting.models import KPISnapshot
+        tiles = []
+        seen = set()
+        qs = KPISnapshot.objects.filter(
+            kpi__is_active=True,
+            member_state=member_state,
+        ).select_related("kpi").order_by("kpi_id", "-computed_at")
+        for snap in qs:
+            if snap.kpi_id in seen:
+                continue
+            seen.add(snap.kpi_id)
+            unit_map = {"PERCENT": "%", "DAYS": " d", "COUNT": "", "RATIO": ""}
+            tiles.append({
+                "name": snap.kpi.name,
+                "category": snap.kpi.category,
+                "value": f"{snap.value}{unit_map.get(snap.kpi.unit, '')}",
+                "meets_target": snap.meets_target,
+                "period": snap.period_label,
+            })
+        return tiles
+    except Exception:
+        return []
+
+
 def appm_dashboard_context(request):
     """Compute pipeline summary for the APPM back-office index."""
     from orders.models import Order
@@ -42,6 +73,9 @@ def appm_dashboard_context(request):
         row["status"]: row["n"]
         for row in InspectionReport.objects.values("status").annotate(n=Count("id"))
     }
+
+    # KPI tiles — most recent global snapshots
+    kpi_tiles = _latest_kpi_tiles(member_state=None)
 
     return {
         "dashboard": {
@@ -74,6 +108,7 @@ def appm_dashboard_context(request):
                 "failed":      inspection_counts.get("FAILED", 0),
                 "conditional": inspection_counts.get("CONDITIONAL", 0),
             },
+            "kpi_tiles": kpi_tiles,
         }
     }
 
@@ -111,6 +146,8 @@ def ms_dashboard_context(request):
         recipient=request.user, is_read=False
     ).count()
 
+    kpi_tiles = _latest_kpi_tiles(member_state=ms)
+
     return {
         "dashboard": {
             "orders": {
@@ -132,5 +169,6 @@ def ms_dashboard_context(request):
                 "total":    sum(complaint_counts.values()),
             },
             "unread_notifications": unread_notifications,
+            "kpi_tiles": kpi_tiles,
         }
     }

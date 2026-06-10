@@ -955,6 +955,89 @@ class Command(BaseCommand):
             f"  {plan_count} procurement plan(s), {task_count} workflow task(s) created"
         )
 
+        # ── 14. Reporting KPIs + Report Definitions (M17) ────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nReporting & KPIs (Sprint 8)"))
+        from reporting.models import KPIDefinition, ReportDefinition
+
+        KPI_CATALOG = [
+            # Order & Fulfilment
+            ("order_fulfilment_rate", "Order Fulfilment Rate",
+             "ORDER", "PERCENT", "95.00", True,
+             "Orders delivered / orders confirmed × 100."),
+            ("inquiry_to_order_conversion_rate", "Inquiry-to-Order Conversion Rate",
+             "ORDER", "PERCENT", "70.00", True,
+             "Orders created / inquiries submitted × 100."),
+            ("order_to_delivery_cycle_time", "Order-to-Delivery Cycle Time",
+             "ORDER", "DAYS", "90.00", False,
+             "Average days from order created to shipment arrived."),
+            # Quality & Inspection
+            ("inspection_pass_rate", "Inspection Pass Rate",
+             "QUALITY", "PERCENT", "90.00", True,
+             "PASSED inspections / total completed inspections × 100."),
+            ("complaint_resolution_rate", "Complaint Resolution Rate",
+             "QUALITY", "PERCENT", "80.00", True,
+             "CLOSED complaints / total complaints × 100."),
+            ("complaint_resolution_time", "Complaint Resolution Time",
+             "QUALITY", "DAYS", "30.00", False,
+             "Average days from complaint created to CLOSED."),
+            # Shipment & Logistics
+            ("shipment_on_time_rate", "Shipment On-Time Rate",
+             "SHIPMENT", "PERCENT", "85.00", True,
+             "Shipments arrived on or before expected date / total arrived × 100."),
+            ("shipment_delay_rate", "Shipment Delay Rate",
+             "SHIPMENT", "PERCENT", "10.00", False,
+             "DELAYED shipments / total active shipments × 100."),
+            ("average_transit_time", "Average Transit Time",
+             "SHIPMENT", "DAYS", "21.00", False,
+             "Average days from dispatched to arrived."),
+            # Funding & Planning
+            ("funding_utilisation_rate", "Funding Utilisation Rate",
+             "FUNDING", "PERCENT", "60.00", True,
+             "Committed / total amount of active funding sources × 100."),
+            ("plan_to_inquiry_conversion_rate", "Plan-to-Inquiry Conversion Rate",
+             "FUNDING", "PERCENT", "75.00", True,
+             "Converted plan items / total plan items × 100."),
+        ]
+
+        kpi_count = 0
+        for formula_key, name, cat, unit, target, higher_better, desc in KPI_CATALOG:
+            _, created = KPIDefinition.objects.get_or_create(
+                formula_key=formula_key,
+                defaults=dict(
+                    name=name, category=cat, unit=unit,
+                    target_value=Decimal(target),
+                    is_higher_better=higher_better,
+                    description=desc,
+                ),
+            )
+            if created:
+                kpi_count += 1
+
+        REPORT_CATALOG = [
+            ("kpi_summary",     "KPI Summary Report",        "KPI_SUMMARY"),
+            ("order_pipeline",  "Order Pipeline Report",     "ORDER_PIPELINE"),
+            ("complaint_log",   "Complaint Log Report",      "COMPLAINT_LOG"),
+            ("shipment_status", "Shipment Status Report",    "SHIPMENT_STATUS"),
+            ("funding_status",  "Funding Status Report",     "FUNDING_STATUS"),
+            ("plan_progress",   "Plan Progress Report",      "PLAN_PROGRESS"),
+            ("inspection_log",  "Inspection Log Report",     "INSPECTION_LOG"),
+        ]
+
+        rpt_count = 0
+        appm_cs = User.objects.filter(username="appm_cs_demo").first()
+        for key, name, rtype in REPORT_CATALOG:
+            _, created = ReportDefinition.objects.get_or_create(
+                report_key=key,
+                defaults=dict(name=name, report_type=rtype,
+                              created_by=appm_cs),
+            )
+            if created:
+                rpt_count += 1
+
+        self.stdout.write(
+            f"  {kpi_count} KPI definitions, {rpt_count} report definitions created"
+        )
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -979,6 +1062,8 @@ class Command(BaseCommand):
             f"  User Invites    : {UserInvite.objects.count()}\n"
             f"  Proc. Plans     : {ProcurementPlan.objects.count()}\n"
             f"  Workflow Tasks  : {WorkflowTask.objects.count()}\n"
+            f"  KPI Definitions : {KPIDefinition.objects.count()}\n"
+            f"  Report Defs     : {ReportDefinition.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
