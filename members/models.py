@@ -4,8 +4,11 @@ members/models.py
 Sprint 0 — Custom User model and MemberState.
 AUTH_USER_MODEL = 'members.User' must be set BEFORE the first migration.
 """
+import secrets
+
 from django.contrib.auth.models import AbstractUser, Group
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
@@ -123,3 +126,81 @@ class User(AbstractUser):
     def role_group(self):
         """Returns the user's single APPM/MS role group name, or None."""
         return self.groups.values_list("name", flat=True).first()
+
+
+class UserInvite(models.Model):
+    """
+    One-time invite token that lets a new user set their password.
+    Created by APPM-R06 (admin) when provisioning a new account (ADL-027).
+
+    Business rules:
+      INV-01  Token is cryptographically random (32-byte hex).
+      INV-02  Invite expires after 7 days.
+      INV-03  Once accepted the token cannot be reused.
+      INV-04  Only one active (non-accepted, non-expired) invite per user.
+    """
+    class Status(models.TextChoices):
+        PENDING  = "PENDING",  _("Pending")
+        ACCEPTED = "ACCEPTED", _("Accepted")
+        EXPIRED  = "EXPIRED",  _("Expired")
+        REVOKED  = "REVOKED",  _("Revoked")
+
+    user       = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="invites",
+        help_text="User account this invite is for",
+    )
+    email      = models.EmailField(help_text="Address the invite was sent to")
+    role_group = models.ForeignKey(
+        Group, null=True, blank=True, on_delete=models.SET_NULL,
+        help_text="Role group to assign on acceptance",
+    )
+    token      = models.CharField(max_length=64, unique=True, editable=False,
+                                  help_text="One-time accept token (INV-01)")
+    status     = models.CharField(max_length=20, choices=Status.choices,
+                                  default=Status.PENDING)
+    expires_at = models.DateTimeField(help_text="Invite expiry — 7 days from creation (INV-02)")
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        "User", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="invites_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering     = ["-created_at"]
+        verbose_name = "User Invite"
+        verbose_name_plural = "User Invites"
+
+    def __str__(self):
+        return f"Invite → {self.email} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        if not self.token:
+            self.token = secrets.token_hex(32)   # INV-01
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timezone.timedelta(days=7)  # INV-02
+        super().save(*args, **kwargs)
+
+    @property
+    def is_valid(self):
+        """True if invite can still be used (PENDING and not expired)."""
+        return (
+            self.status == self.Status.PENDING
+            and self.expires_at > timezone.now()
+        )
+
+    def accept(self):
+        """Mark invite as accepted (INV-03)."""
+        self.status = self.Status.ACCEPTED
+        self.accepted_at = timezone.now()
+        # Assign role group to user
+        if self.role_group:
+            self.user.groups.add(self.role_group)
+        self.user.must_change_password = False
+        self.user.save(update_fields=["must_change_password"])
+        self.save(update_fields=["status", "accepted_at"])
+
+    def revoke(self):
+        """Mark invite as revoked."""
+        self.status = self.Status.REVOKED
+        self.save(update_fields=["status"])

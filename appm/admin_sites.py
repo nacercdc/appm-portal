@@ -24,6 +24,16 @@ class APPMAdminSite(AdminSite):
         return request.user.is_active and request.user.is_staff
 
 
+    def index(self, request, extra_context=None):
+        """Inject M13 dashboard aggregations into the index context."""
+        from appm.dashboard import appm_dashboard_context
+        extra_context = extra_context or {}
+        try:
+            extra_context.update(appm_dashboard_context(request))
+        except Exception:
+            pass  # dashboard failures must never block admin access
+        return super().index(request, extra_context=extra_context)
+
 class MSPortalSite(AdminSite):
     """Portal for 7 MS roles.  Mounted at /portal/"""
     site_header    = "APPM Member-State Portal"
@@ -44,6 +54,16 @@ class MSPortalSite(AdminSite):
             (hasattr(user, 'member_state') and user.member_state is not None)
         )
 
+
+    def index(self, request, extra_context=None):
+        """Inject M13 MS-scoped dashboard aggregations into the index context."""
+        from appm.dashboard import ms_dashboard_context
+        extra_context = extra_context or {}
+        try:
+            extra_context.update(ms_dashboard_context(request))
+        except Exception:
+            pass  # dashboard failures must never block portal access
+        return super().index(request, extra_context=extra_context)
 
 appm_admin = APPMAdminSite(name="appm_admin")
 ms_portal   = MSPortalSite(name="ms_portal")

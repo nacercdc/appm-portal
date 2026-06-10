@@ -806,25 +806,96 @@ class Command(BaseCommand):
             f"  {rct_count} receipts, {ins_count} inspections, {cmp_count} complaints created"
         )
 
+        # ── 12. Funding Sources & Allocations (M04) + UserInvites (M14) ──
+        self.stdout.write(self.style.MIGRATE_LABEL("\nFunding & User Invites (Sprint 6)"))
+        from funding.models import FundingSource, FundingAllocation
+        from members.models import UserInvite
+
+        fnd_count = 0
+        alloc_count = 0
+        invite_count = 0
+
+        # FundingSource: WHO Grant
+        appm_finance = User.objects.filter(username="appm_finance_demo").first()
+        if appm_finance is None:
+            appm_finance = User.objects.filter(is_appm_staff=True).first()
+
+        if appm_finance:
+            fnd1, created = FundingSource.objects.get_or_create(
+                fund_id="FND-2026-0001",
+                defaults=dict(
+                    name="WHO Grant 2026 — East Africa",
+                    donor="World Health Organization",
+                    fund_type=FundingSource.FundType.GRANT,
+                    currency="USD",
+                    total_amount=Decimal("2000000.00"),
+                    start_date=date(2026, 1, 1),
+                    end_date=date(2026, 12, 31),
+                    notes="WHO annual grant for essential medicines procurement — East Africa region.",
+                    created_by=appm_finance,
+                    status=FundingSource.Status.ACTIVE,
+                ),
+            )
+            if created:
+                fnd_count += 1
+
+            # Allocation against ORD-2026-0001
+            try:
+                order1 = Order.objects.get(order_id="ORD-2026-0001")
+                alloc1, created = FundingAllocation.objects.get_or_create(
+                    funding_source=fnd1,
+                    order=order1,
+                    defaults=dict(
+                        committed_amount=Decimal("250000.00"),
+                        allocation_date=date(2026, 2, 10),
+                        notes="Initial allocation for Kenya essential medicines order.",
+                        allocated_by=appm_finance,
+                    ),
+                )
+                if created:
+                    alloc_count += 1
+            except Order.DoesNotExist:
+                self.stdout.write("  ORD-2026-0001 not found — skipping allocation")
+
+        # UserInvite for ke_proc_01
+        ke_proc = User.objects.filter(username="ke_proc_01").first()
+        appm_admin_u = User.objects.filter(username="appm_admin_demo").first()
+        if ke_proc and appm_admin_u:
+            if not UserInvite.objects.filter(user=ke_proc).exists():
+                UserInvite.objects.create(
+                    user=ke_proc,
+                    email=ke_proc.email or "ke_proc_01@ke.example.com",
+                    created_by=appm_admin_u,
+                )
+                invite_count += 1
+
+        self.stdout.write(
+            f"  {fnd_count} funding sources, {alloc_count} allocations, "
+            f"{invite_count} invites created"
+        )
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
         self.stdout.write(self.style.SUCCESS(
             f"  Demo data ready!\n"
-            f"  Member States : {MemberState.objects.count()}\n"
-            f"  Users         : {User.objects.count()}\n"
-            f"  FX Rates      : {FXRate.objects.count()}\n"
-            f"  Notifications : {Notification.objects.count()}\n"
-            f"  Audit entries : {AuditLog.objects.count()}\n"
-            f"  Agreement vers: {AgreementVersion.objects.count()}\n"
-            f"  Products      : {Product.objects.count()}\n"
-            f"  Inquiries     : {Inquiry.objects.count()}\n"
-            f"  Quotations    : {Quotation.objects.count()}\n"
-            f"  Orders        : {Order.objects.count()}\n"
-            f"  Shipments     : {Shipment.objects.count()}\n"
-            f"  Receipt Notes : {ReceiptNote.objects.count()}\n"
-            f"  Inspections   : {InspectionReport.objects.count()}\n"
-            f"  Complaints    : {Complaint.objects.count()}\n"
+            f"  Member States   : {MemberState.objects.count()}\n"
+            f"  Users           : {User.objects.count()}\n"
+            f"  FX Rates        : {FXRate.objects.count()}\n"
+            f"  Notifications   : {Notification.objects.count()}\n"
+            f"  Audit entries   : {AuditLog.objects.count()}\n"
+            f"  Agreement vers  : {AgreementVersion.objects.count()}\n"
+            f"  Products        : {Product.objects.count()}\n"
+            f"  Inquiries       : {Inquiry.objects.count()}\n"
+            f"  Quotations      : {Quotation.objects.count()}\n"
+            f"  Orders          : {Order.objects.count()}\n"
+            f"  Shipments       : {Shipment.objects.count()}\n"
+            f"  Receipt Notes   : {ReceiptNote.objects.count()}\n"
+            f"  Inspections     : {InspectionReport.objects.count()}\n"
+            f"  Complaints      : {Complaint.objects.count()}\n"
+            f"  Funding Sources : {FundingSource.objects.count()}\n"
+            f"  Allocations     : {FundingAllocation.objects.count()}\n"
+            f"  User Invites    : {UserInvite.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
