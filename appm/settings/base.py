@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "complaints",
     "documents",
     "notifications",
+    "workflow",
 ]
 
 MIDDLEWARE = [

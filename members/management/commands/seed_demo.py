@@ -874,6 +874,87 @@ class Command(BaseCommand):
             f"{invite_count} invites created"
         )
 
+        # ── 13. Procurement Planning (M15) + WorkflowTasks ───────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nProcurement Planning & Workflow (Sprint 7)"))
+        from planning.models import PlanningCycle, ProcurementPlan, ProcurementPlanItem
+        from workflow.models import WorkflowTask
+
+        plan_count = 0
+        task_count = 0
+
+        appm_cs = User.objects.filter(username="appm_cs_demo").first()
+        ke_ms   = MemberState.objects.filter(name__icontains="Kenya").first()
+        ke_proc = User.objects.filter(username="ke_proc_01").first()
+
+        if appm_cs and ke_ms:
+            # Planning cycle
+            cyc, _ = PlanningCycle.objects.get_or_create(
+                cycle_id="CYC-2026-0001",
+                defaults=dict(
+                    name="Annual Procurement Cycle 2026",
+                    cycle_type=PlanningCycle.CycleType.ANNUAL,
+                    year=2026,
+                    start_date=date(2026, 1, 1),
+                    end_date=date(2026, 12, 31),
+                    submission_deadline=date(2026, 3, 31),
+                    created_by=appm_cs,
+                ),
+            )
+
+            # Demo procurement plan for Kenya — SUBMITTED status
+            if not ProcurementPlan.objects.filter(
+                member_state=ke_ms, cycle=cyc
+            ).exists() and ke_proc:
+                plan = ProcurementPlan.objects.create(
+                    member_state=ke_ms,
+                    cycle=cyc,
+                    title="Kenya Essential Medicines Procurement Plan 2026",
+                    description=(
+                        "Annual procurement plan for essential medicines "
+                        "covering vaccines, antibiotics, and ARVs."
+                    ),
+                    total_budget=Decimal("1200000.00"),
+                    created_by=ke_proc,
+                )
+                # Add items (use first two products)
+                products = list(Product.objects.filter(
+                    status=Product.Status.ACTIVE)[:2])
+                for i, prod in enumerate(products):
+                    ProcurementPlanItem.objects.create(
+                        plan=plan,
+                        product=prod,
+                        estimated_quantity=5000 * (i + 1),
+                        estimated_budget=Decimal("100000.00") * (i + 1),
+                        priority=ProcurementPlanItem.Priority.HIGH,
+                        expected_delivery_date=date(2026, 6, 30),
+                    )
+                plan.submit()
+                plan.save()
+                plan_count += 1
+
+                # WorkflowTask: APPM CS must approve the plan
+                if appm_cs:
+                    WorkflowTask.objects.create(
+                        entity_type="ProcurementPlan",
+                        entity_id=plan.plan_id,
+                        entity_ref=plan.title,
+                        task_type=WorkflowTask.TaskType.APPROVE,
+                        title=f"Review and approve {plan.plan_id}",
+                        description=(
+                            f"Kenya submitted their 2026 procurement plan. "
+                            f"Please review and approve or reject."
+                        ),
+                        priority=WorkflowTask.Priority.HIGH,
+                        assignee=appm_cs,
+                        due_date=date(2026, 4, 15),
+                        created_by=ke_proc,
+                    )
+                    task_count += 1
+
+        self.stdout.write(
+            f"  {plan_count} procurement plan(s), {task_count} workflow task(s) created"
+        )
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)
@@ -896,6 +977,8 @@ class Command(BaseCommand):
             f"  Funding Sources : {FundingSource.objects.count()}\n"
             f"  Allocations     : {FundingAllocation.objects.count()}\n"
             f"  User Invites    : {UserInvite.objects.count()}\n"
+            f"  Proc. Plans     : {ProcurementPlan.objects.count()}\n"
+            f"  Workflow Tasks  : {WorkflowTask.objects.count()}\n"
             f"\n  Password for all demo accounts: {DEMO_PASS}\n"
         ))
         self.stdout.write(self.style.MIGRATE_LABEL(
