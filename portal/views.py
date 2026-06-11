@@ -703,9 +703,9 @@ class AgreementView(MemberStateRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         ms = self.member_state
 
-        # Current published agreement
+        # Current published agreement for this member_state
         try:
-            current = AgreementVersion.objects.get(is_current=True)
+            current = AgreementVersion.objects.get(is_current=True, member_state=ms)
         except AgreementVersion.DoesNotExist:
             current = None
 
@@ -748,7 +748,8 @@ def agreement_mark_viewed(request, pk):
     """
     if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
         raise PermissionDenied
-    agreement = get_object_or_404(AgreementVersion, pk=pk, is_current=True)
+    ms = request.user.member_state
+    agreement = get_object_or_404(AgreementVersion, pk=pk, is_current=True, member_state=ms)
     if request.method == "POST":
         request.session[f"agreement_viewed_{pk}"] = True
         if request.headers.get("HX-Request"):
@@ -773,13 +774,12 @@ def agreement_accept(request):
     if request.method != "POST":
         return redirect("portal:agreement")
 
+    ms = request.user.member_state
     try:
-        current = AgreementVersion.objects.get(is_current=True)
+        current = AgreementVersion.objects.get(is_current=True, member_state=ms)
     except AgreementVersion.DoesNotExist:
         messages.error(request, "No published agreement found.")
         return redirect("portal:agreement")
-
-    ms = request.user.member_state
 
     # BR-WF002-05: document must have been viewed
     if not request.session.get(f"agreement_viewed_{current.pk}"):

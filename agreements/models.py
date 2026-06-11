@@ -13,9 +13,14 @@ FSM (AgreementVersion.status):
 Business rules enforced here:
   BR-WF002-01  Only MS-R06 may accept (enforced in admin/view layer via role check)
   BR-WF002-02  Inquiry gate: enforced via MemberState.has_accepted_agreement()
-  BR-WF002-03  New version resets all MS statuses -> see AgreementVersion.publish()
+  BR-WF002-03  New version resets this MS's agreement status -> see AgreementVersion.publish()
   BR-WF002-04  Acceptance immutable: MSAgreementAcceptance.save() raises PermissionError on update
   BR-WF002-05  Document must be viewed before acceptance (document_viewed flag)
+
+Notes:
+  Each AgreementVersion is scoped to a specific MemberState (member_state FK).
+  is_current=True marks the active version for that MS. Multiple rows may have
+  is_current=True — one per member_state.
 
 References: WF-002, FR-M02-001/002/003, ADL-007 (F1), ADL-011
 """
@@ -37,8 +42,16 @@ class AgreementVersion(models.Model):
         PUBLISHED        = "PUBLISHED",         _("Published")
         SUPERSEDED       = "SUPERSEDED",        _("Superseded")
 
-    version_id    = models.CharField(max_length=30, unique=True, editable=False,
-                                     help_text="Auto-generated version ref (e.g. AGR-v1.0-2026)")
+    version_id    = models.CharField(max_length=50, unique=True, editable=False,
+                                     help_text="Auto-generated version ref (e.g. AGR-MS-KE-001-v1.0-2026)")
+    member_state  = models.ForeignKey(
+                        "members.MemberState",
+                        on_delete=models.PROTECT,
+                        null=True,
+                        blank=True,
+                        related_name="agreement_versions",
+                        help_text="Member state this agreement is scoped to.",
+                    )
     title         = models.CharField(max_length=300)
     document      = models.FileField(upload_to="agreements/",
                                      help_text="PDF agreement document (BR-WF002-05)")
@@ -70,10 +83,17 @@ class AgreementVersion(models.Model):
     def save(self, *args, **kwargs):
         if not self.version_id:
             year = timezone.now().year
-            count = AgreementVersion.objects.filter(
-                version_id__startswith="AGR-v"
-            ).count() + 1
-            self.version_id = f"AGR-v{count}.0-{year}"
+            if self.member_state_id:
+                ms_ref = self.member_state.ms_id if self.member_state else str(self.member_state_id)
+                count = AgreementVersion.objects.filter(
+                    member_state_id=self.member_state_id
+                ).count() + 1
+                self.version_id = f"AGR-{ms_ref}-v{count}.0-{year}"
+            else:
+                count = AgreementVersion.objects.filter(
+                    version_id__startswith="AGR-v"
+                ).count() + 1
+                self.version_id = f"AGR-v{count}.0-{year}"
         super().save(*args, **kwargs)
 
     # ── FSM transitions ──────────────────────────────────────────
@@ -89,13 +109,16 @@ class AgreementVersion(models.Model):
     @transition(field=status, source=Status.PENDING_APPROVAL, target=Status.PUBLISHED)
     def publish(self, published_by=None):
         """
-        Approve and publish. Supersedes prior version.
-        Resets all Active MS agreement statuses to PENDING (BR-WF002-03).
+        Approve and publish. Supersedes prior version for this member_state.
+        Resets this MS's agreement status to PENDING (BR-WF002-03).
+        When member_state is None (legacy/global), falls back to resetting all active MS.
         """
         from members.models import MemberState
 
-        # Supersede previous current version
-        AgreementVersion.objects.filter(is_current=True).exclude(pk=self.pk).update(
+        # Supersede previous current version for this member_state only
+        AgreementVersion.objects.filter(
+            is_current=True, member_state=self.member_state
+        ).exclude(pk=self.pk).update(
             is_current=False,
             status=AgreementVersion.Status.SUPERSEDED,
         )
@@ -104,10 +127,17 @@ class AgreementVersion(models.Model):
         if published_by:
             self.published_by = published_by
 
-        # Reset all Active MS agreement statuses (BR-WF002-03)
-        MemberState.objects.filter(
-            status=MemberState.Status.ACTIVE
-        ).update(agreement_status=MemberState.AgreementStatus.PENDING)
+        # Reset this MS's agreement status to PENDING (BR-WF002-03)
+        if self.member_state_id:
+            MemberState.objects.filter(
+                pk=self.member_state_id,
+                status=MemberState.Status.ACTIVE,
+            ).update(agreement_status=MemberState.AgreementStatus.PENDING)
+        else:
+            # Legacy/global agreement: reset all active MS
+            MemberState.objects.filter(
+                status=MemberState.Status.ACTIVE
+            ).update(agreement_status=MemberState.AgreementStatus.PENDING)
 
     @transition(field=status, source=Status.PUBLISHED, target=Status.SUPERSEDED)
     def supersede(self):

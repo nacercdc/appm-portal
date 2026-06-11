@@ -380,51 +380,64 @@ class Command(BaseCommand):
                 log_count += 1
         self.stdout.write(f"  {log_count} audit log entries created")
 
-        # ── 7. Agreement Version & Acceptances ───────────────────
+        # ── 7. Agreement Versions & Acceptances (one per active MS) ──
         self.stdout.write(self.style.MIGRATE_LABEL("\nAgreement Versions & Acceptances"))
-        agr_version, agr_created = AgreementVersion.objects.get_or_create(
-            version_id="AGR-v1.0-2026",
-            defaults=dict(
-                title="APPM Platform Agreement 2026",
-                document="agreements/APPM-Platform-Agreement-2026.pdf",
-                summary_notes="Initial platform agreement for APPM startup phase.",
-                effective_date="2026-01-01",
-                is_current=True,
-                status="PUBLISHED",
-                published_at="2026-01-01 00:00:00+00:00",
-                published_by=appm_cs_user,
-                created_by=appm_cs_user,
-            ),
-        )
-        tag = "+" if agr_created else "="
-        self.stdout.write(f"  {tag}  {agr_version.version_id}  [{agr_version.status}]")
 
-        # Active MS that have accepted: KE, NG, ET, GH (not SN — Pending)
-        accepting_ms = ["Kenya", "Nigeria", "Ethiopia", "Ghana (Active)"]
+        # MS short-code → username prefix mapping for auth users
+        MS_SHORT = {
+            "Kenya": "ke", "Nigeria": "ng",
+            "Ethiopia": "et", "Ghana": "gh",
+        }
+        # Active MS that have already accepted (SN is PENDING — leave unaccepted)
+        ACCEPTED_MS = {"Kenya", "Nigeria", "Ethiopia", "Ghana"}
+
+        agr_count = 0
         acc_count = 0
+
         for ms_name, (ms_obj, _) in ms_map.items():
-            if ms_name not in accepting_ms:
+            if ms_obj.status not in ("ACTIVE", "PENDING"):
                 continue
-            # Find the MS-R06 (ke_auth_01 / ng_auth_01 / etc.)
-            ms_short = {
-                "Kenya": "ke", "Nigeria": "ng",
-                "Ethiopia": "et", "Ghana (Active)": "gh",
-            }[ms_name]
-            auth_user = User.objects.filter(username=f"{ms_short}_auth_01").first()
-            if not auth_user:
-                continue
-            if not MSAgreementAcceptance.objects.filter(
-                member_state=ms_obj, agreement_version=agr_version
-            ).exists():
-                MSAgreementAcceptance.objects.create(
+
+            ms_short = MS_SHORT.get(ms_name)
+            ms_ref = ms_obj.ms_id
+
+            version_id = f"AGR-{ms_ref}-v1.0-2026"
+            agr_version, agr_created = AgreementVersion.objects.get_or_create(
+                version_id=version_id,
+                defaults=dict(
                     member_state=ms_obj,
-                    agreement_version=agr_version,
-                    accepted_by=auth_user,
-                    accepted_ip="127.0.0.1",
-                    document_viewed=True,
-                )
-                acc_count += 1
-        self.stdout.write(f"  {acc_count} acceptance records created")
+                    title=f"APPM Platform Agreement 2026 — {ms_name}",
+                    document="agreements/APPM-Platform-Agreement-2026.pdf",
+                    summary_notes="Initial platform agreement for APPM startup phase.",
+                    effective_date="2026-01-01",
+                    is_current=True,
+                    status="PUBLISHED",
+                    published_at="2026-01-01 00:00:00+00:00",
+                    published_by=appm_cs_user,
+                    created_by=appm_cs_user,
+                ),
+            )
+            tag = "+" if agr_created else "="
+            self.stdout.write(f"  {tag}  {agr_version.version_id}  [{agr_version.status}]  {ms_name}")
+            if agr_created:
+                agr_count += 1
+
+            # Create acceptance for active MS that have accepted
+            if ms_name in ACCEPTED_MS and ms_short:
+                auth_user = User.objects.filter(username=f"{ms_short}_auth_01").first()
+                if auth_user and not MSAgreementAcceptance.objects.filter(
+                    member_state=ms_obj, agreement_version=agr_version
+                ).exists():
+                    MSAgreementAcceptance.objects.create(
+                        member_state=ms_obj,
+                        agreement_version=agr_version,
+                        accepted_by=auth_user,
+                        accepted_ip="127.0.0.1",
+                        document_viewed=True,
+                    )
+                    acc_count += 1
+
+        self.stdout.write(f"  {agr_count} agreement versions created, {acc_count} acceptance records created")
 
         # ── 8. Product Catalogue ─────────────────────────────────
         self.stdout.write(self.style.MIGRATE_LABEL("\nProduct Catalogue"))

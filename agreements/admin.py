@@ -23,13 +23,14 @@ from .models import AgreementVersion, MSAgreementAcceptance
 
 @admin.register(AgreementVersion, site=appm_admin)
 class AgreementVersionAPPMAdmin(admin.ModelAdmin):
-    list_display  = ("version_id", "title", "status", "is_current",
+    list_display  = ("version_id", "member_state", "title", "status", "is_current",
                      "effective_date", "published_at", "published_by")
-    list_filter   = ("status", "is_current")
-    search_fields = ("version_id", "title")
+    list_filter   = ("status", "is_current", "member_state")
+    search_fields = ("version_id", "title", "member_state__name")
     readonly_fields = ("version_id", "published_at", "created_at", "updated_at")
     fieldsets = (
-        (None, {"fields": ("version_id", "title", "document", "summary_notes", "effective_date")}),
+        (None, {"fields": ("version_id", "member_state", "title", "document",
+                           "summary_notes", "effective_date")}),
         (_("Status"), {"fields": ("status", "is_current")}),
         (_("Workflow"), {"fields": ("created_by", "approved_by", "published_by", "published_at")}),
         (_("Timestamps"), {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
@@ -96,10 +97,13 @@ class AgreementVersionMSAdmin(admin.ModelAdmin):
     actions = ["accept_agreement"]
 
     def get_queryset(self, request):
-        # Show only published versions (and current) to MS users
-        return super().get_queryset(request).filter(
+        qs = super().get_queryset(request).filter(
             status__in=[AgreementVersion.Status.PUBLISHED, AgreementVersion.Status.SUPERSEDED]
         )
+        # Scope to the requesting user's member_state
+        if not request.user.is_superuser and request.user.member_state_id:
+            qs = qs.filter(member_state=request.user.member_state)
+        return qs
 
     def acceptance_status_for_ms(self, obj):
         """Shows whether the requesting MS has accepted this version."""

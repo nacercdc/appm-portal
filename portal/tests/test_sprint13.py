@@ -50,12 +50,14 @@ def ms_client(ms_user):
 
 
 @pytest.fixture
-def published_agreement(db):
+def published_agreement(db, member_state):
     from agreements.models import AgreementVersion
     # Must use FSM transitions — protected=True blocks direct assignment.
+    # Scoped to the test member_state so portal views (which now filter by MS) find it.
     agr = AgreementVersion(
         title="APPM Platform Terms & Conditions v1",
         effective_date=date(2026, 1, 1),
+        member_state=member_state,
     )
     agr.save()                   # status=DRAFT
     agr.submit_for_approval()
