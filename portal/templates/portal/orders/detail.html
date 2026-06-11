@@ -1,0 +1,111 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ order.order_id }} — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{% url 'portal:order_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h2 class="fw-semibold mb-0">Order {{ order.order_id }}</h2>
+  <span class="badge badge-status
+    {% if order.status == 'DELIVERED' %}bg-success
+    {% elif order.status == 'CANCELLED' %}bg-danger
+    {% else %}bg-secondary{% endif %}">
+    {{ order.status }}
+  </span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <!-- Order header -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Order Details</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Order ID</dt>
+          <dd class="col-sm-8"><code>{{ order.order_id }}</code></dd>
+          <dt class="col-sm-4">Total Value</dt>
+          <dd class="col-sm-8 fw-bold">{{ order.quotation.total_amount|default:"—" }}</dd>
+          <dt class="col-sm-4">Expected Delivery</dt>
+          <dd class="col-sm-8">{{ order.expected_delivery_date|default:"—" }}</dd>
+          <dt class="col-sm-4">Delivery Address</dt>
+          <dd class="col-sm-8">{{ order.delivery_address|default:"—" }}</dd>
+          <dt class="col-sm-4">Notes</dt>
+          <dd class="col-sm-8">{{ order.notes|default:"—" }}</dd>
+          <dt class="col-sm-4">Created</dt>
+          <dd class="col-sm-8">{{ order.created_at|date:"d M Y H:i" }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Line items -->
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Line Items</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>#</th><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr>
+          </thead>
+          <tbody>
+            {% for item in order.line_items.all %}
+            <tr>
+              <td class="text-muted">{{ forloop.counter }}</td>
+              <td>{{ item.product.name }}</td>
+              <td>{{ item.quantity_ordered }}</td>
+              <td>{{ item.unit_price }}</td>
+              <td>{{ item.total_price }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted">No line items.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Shipments -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Shipments</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>Shipment ID</th><th>Status</th><th>Dispatch Date</th><th>Est. Arrival</th><th>Actual Arrival</th></tr>
+          </thead>
+          <tbody>
+            {% for shipment in order.shipments.all %}
+            <tr>
+              <td><code class="small">{{ shipment.shipment_id }}</code></td>
+              <td>
+                <span class="badge badge-status
+                  {% if shipment.status == 'DELIVERED' %}bg-success
+                  {% elif shipment.status == 'IN_TRANSIT' %}bg-primary
+                  {% elif shipment.status == 'DELAYED' %}bg-warning text-dark
+                  {% else %}bg-secondary{% endif %}">
+                  {{ shipment.status }}
+                </span>
+              </td>
+              <td class="small">{{ shipment.actual_dispatch_date|default:"—" }}</td>
+              <td class="small">{{ shipment.estimated_arrival|default:"—" }}</td>
+              <td class="small">{{ shipment.actual_arrival|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted">No shipments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Actions</div>
+      <div class="card-body">
+        <a href="{% url 'portal:order_list' %}" class="btn btn-outline-secondary w-100">
+          Back to List
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

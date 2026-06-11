@@ -1,0 +1,110 @@
+{% extends "portal/base.html" %}
+{% block title %}New Inquiry — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{% url 'portal:inquiry_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h2 class="fw-semibold mb-0">New Inquiry</h2>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+
+  <!-- Inquiry header -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold">Inquiry Details</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">Title <span class="text-danger">*</span></label>
+          {{ form.title.errors }}
+          <input type="text" name="title" class="form-control"
+                 value="{{ form.title.value|default:'' }}" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Description</label>
+          <textarea name="description" class="form-control" rows="3">{{ form.description.value|default:'' }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Priority</label>
+          <select name="priority" class="form-select">
+            {% for val, label in form.fields.priority.choices %}
+            <option value="{{ val }}" {% if form.priority.value == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Expected Delivery Date</label>
+          <input type="date" name="expected_delivery_date" class="form-control"
+                 value="{{ form.expected_delivery_date.value|default:'' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Delivery Address</label>
+          <textarea name="delivery_address" class="form-control" rows="2">{{ form.delivery_address.value|default:'' }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Line items formset -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white fw-semibold">Product Line Items</div>
+    <div class="card-body p-0">
+      {{ formset.management_form }}
+      {% if formset.non_form_errors %}
+        <div class="alert alert-danger m-3">{{ formset.non_form_errors }}</div>
+      {% endif %}
+      <div id="formset-container">
+        {% for item_form in formset %}
+        <div class="formset-row border-bottom p-3">
+          {{ item_form.id }}
+          {% if item_form.DELETE %}
+          <div class="form-check mb-2">
+            {{ item_form.DELETE }} <label class="form-check-label text-danger small">Remove</label>
+          </div>
+          {% endif %}
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label small">Product <span class="text-danger">*</span></label>
+              {{ item_form.product }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Quantity <span class="text-danger">*</span></label>
+              {{ item_form.quantity_requested }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Unit</label>
+              {{ item_form.unit_of_measure }}
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Notes</label>
+              {{ item_form.notes }}
+            </div>
+          </div>
+          {% if item_form.errors %}
+            <div class="text-danger small mt-1">{{ item_form.errors }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary" style="background:#1a3a5c;border-color:#1a3a5c;">
+      <i class="bi bi-check-lg me-1"></i> Create Inquiry
+    </button>
+    <a href="{% url 'portal:inquiry_list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-add Bootstrap form-control class to formset widgets
+document.querySelectorAll('.formset-row select, .formset-row input[type="text"], .formset-row input[type="number"]')
+  .forEach(el => el.classList.add('form-control'));
+</script>
+{% endblock %}

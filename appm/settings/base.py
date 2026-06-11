@@ -52,6 +52,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework.authtoken",
     "api",
+    # MS Portal frontend
+    "portal",
 ]
 
 # ── Django REST Framework ────────────────────────────────────────────────────
@@ -183,3 +185,8 @@ CSRF_COOKIE_SECURE     = True
 OTP_TOTP_ISSUER = os.environ.get("OTP_TOTP_ISSUER", "APPM")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── MS Portal auth redirects ─────────────────────────────────────
+LOGIN_URL          = "/ms/login/"
+LOGIN_REDIRECT_URL = "/ms/"
+LOGOUT_REDIRECT_URL = "/ms/login/"

@@ -1,0 +1,73 @@
+{% extends "portal/base.html" %}
+{% block title %}Upload Document — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{% url 'portal:document_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h2 class="fw-semibold mb-0">Upload Document</h2>
+</div>
+
+<div class="card border-0 shadow-sm" style="max-width:700px;">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">Title <span class="text-danger">*</span></label>
+          {{ form.title.errors }}
+          <input type="text" name="title" class="form-control"
+                 value="{{ form.title.value|default:'' }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Document Type</label>
+          <select name="doc_type" class="form-select">
+            {% for val, label in form.fields.doc_type.choices %}
+            <option value="{{ val }}" {% if form.doc_type.value == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label">File Reference <span class="text-danger">*</span></label>
+          <input type="text" name="file_reference" class="form-control"
+                 placeholder="Storage path or URL"
+                 value="{{ form.file_reference.value|default:'' }}" required>
+          <div class="form-text">Paste the storage path returned after uploading the file.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">File Name</label>
+          <input type="text" name="file_name" class="form-control"
+                 value="{{ form.file_name.value|default:'' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">File Size (bytes)</label>
+          <input type="number" name="file_size_bytes" class="form-control"
+                 value="{{ form.file_size_bytes.value|default:'' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">MIME Type</label>
+          <input type="text" name="mime_type" class="form-control"
+                 placeholder="application/pdf"
+                 value="{{ form.mime_type.value|default:'' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" class="form-control" rows="2">{{ form.notes.value|default:'' }}</textarea>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary" style="background:#1a3a5c;border-color:#1a3a5c;">
+          <i class="bi bi-upload me-1"></i> Upload
+        </button>
+        <a href="{% url 'portal:document_list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

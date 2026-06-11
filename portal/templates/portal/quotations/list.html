@@ -1,0 +1,48 @@
+{% extends "portal/base.html" %}
+{% block title %}Quotations — APPM Member Portal{% endblock %}
+
+{% block content %}
+<h2 class="fw-semibold mb-4">Quotations</h2>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    {% if quotations %}
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Quotation ID</th><th>Inquiry</th><th>Status</th>
+          <th>Total Value</th><th>Valid Until</th><th>Issued</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in quotations %}
+        <tr>
+          <td><code class="small">{{ q.quotation_id }}</code></td>
+          <td>
+            <a href="{% url 'portal:inquiry_detail' q.inquiry.pk %}" class="text-decoration-none small">
+              {{ q.inquiry.inquiry_id }}
+            </a>
+          </td>
+          <td>
+            <span class="badge badge-status
+              {% if q.status == 'ISSUED' %}bg-warning text-dark
+              {% elif q.status == 'ACCEPTED' %}bg-success
+              {% elif q.status == 'REJECTED' or q.status == 'EXPIRED' %}bg-danger
+              {% else %}bg-secondary{% endif %}">
+              {{ q.status }}
+            </span>
+          </td>
+          <td class="small">{{ q.total_amount|default:"—" }}</td>
+          <td class="small">{{ q.valid_until|default:"—" }}</td>
+          <td class="text-muted small">{{ q.created_at|date:"d M Y" }}</td>
+          <td><a href="{% url 'portal:quotation_detail' q.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted p-4 mb-0">No quotations received yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

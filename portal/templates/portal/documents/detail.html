@@ -1,0 +1,98 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ document.doc_id }} — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-4">
+  <a href="{% url 'portal:document_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h2 class="fw-semibold mb-0">{{ document.title }}</h2>
+  <span id="document-status-badge">
+    {% include "portal/partials/document_status_badge.html" %}
+  </span>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Document Details</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Document ID</dt>
+          <dd class="col-sm-8"><code>{{ document.doc_id }}</code></dd>
+
+          <dt class="col-sm-4">Type</dt>
+          <dd class="col-sm-8">{{ document.get_doc_type_display }}</dd>
+
+          <dt class="col-sm-4">File Reference</dt>
+          <dd class="col-sm-8"><code class="small">{{ document.file_reference }}</code></dd>
+
+          <dt class="col-sm-4">File Name</dt>
+          <dd class="col-sm-8">{{ document.file_name|default:"—" }}</dd>
+
+          <dt class="col-sm-4">MIME Type</dt>
+          <dd class="col-sm-8">{{ document.mime_type|default:"—" }}</dd>
+
+          <dt class="col-sm-4">Uploaded By</dt>
+          <dd class="col-sm-8">{{ document.uploaded_by|default:"—" }}</dd>
+
+          {% if document.rejection_reason %}
+          <dt class="col-sm-4 text-danger">Rejection Reason</dt>
+          <dd class="col-sm-8 text-danger">{{ document.rejection_reason }}</dd>
+          {% endif %}
+
+          <dt class="col-sm-4">Created</dt>
+          <dd class="col-sm-8">{{ document.created_at|date:"d M Y H:i" }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Version history -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Version History</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>Version</th><th>File</th><th>Notes</th><th>Uploaded</th></tr>
+          </thead>
+          <tbody>
+            {% for ver in document.versions.all %}
+            <tr>
+              <td>v{{ ver.version_number }}</td>
+              <td><code class="small">{{ ver.file_reference }}</code></td>
+              <td class="small text-muted">{{ ver.notes|default:"" }}</td>
+              <td class="small text-muted">{{ ver.uploaded_at|date:"d M Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted">No versions recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold">Actions</div>
+      <div class="card-body d-flex flex-column gap-2">
+        {% if document.status == "DRAFT" %}
+        <button
+          hx-post="{% url 'portal:document_submit' document.pk %}"
+          hx-target="#document-status-badge"
+          hx-swap="innerHTML"
+          hx-indicator="#doc-submit-spinner"
+          class="btn btn-primary w-100" style="background:#1a3a5c;border-color:#1a3a5c;">
+          <span id="doc-submit-spinner" class="spinner-border spinner-border-sm htmx-indicator me-1"></span>
+          <i class="bi bi-send me-1"></i> Submit for Verification
+        </button>
+        {% endif %}
+        <a href="{% url 'portal:document_list' %}" class="btn btn-outline-secondary w-100">
+          Back to List
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

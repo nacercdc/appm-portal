@@ -6,4 +6,5 @@ urlpatterns = [
     path("portal/",  ms_portal.urls),
     path("rosetta/", include("rosetta.urls")),
     path("api/v1/",  include("api.urls")),
+    path("ms/",      include("portal.urls", namespace="portal")),
 ]

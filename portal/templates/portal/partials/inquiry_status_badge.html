@@ -1,0 +1,16 @@
+{% load i18n %}
+{% if inquiry.status == "DRAFT" %}
+  <span class="badge bg-secondary">DRAFT</span>
+{% elif inquiry.status == "SUBMITTED" %}
+  <span class="badge bg-warning text-dark">SUBMITTED</span>
+{% elif inquiry.status == "UNDER_REVIEW" %}
+  <span class="badge bg-info text-dark">UNDER REVIEW</span>
+{% elif inquiry.status == "QUOTED" %}
+  <span class="badge bg-primary">QUOTED</span>
+{% elif inquiry.status == "CLOSED" %}
+  <span class="badge bg-success">CLOSED</span>
+{% elif inquiry.status == "REJECTED" %}
+  <span class="badge bg-danger">REJECTED</span>
+{% else %}
+  <span class="badge bg-secondary">{{ inquiry.status }}</span>
+{% endif %}

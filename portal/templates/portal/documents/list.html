@@ -1,0 +1,50 @@
+{% extends "portal/base.html" %}
+{% block title %}Documents — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-semibold mb-0">Documents</h2>
+  <a href="{% url 'portal:document_upload' %}" class="btn btn-primary" style="background:#1a3a5c;border-color:#1a3a5c;">
+    <i class="bi bi-upload me-1"></i> Upload Document
+  </a>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-0">
+    {% if documents %}
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Doc ID</th><th>Title</th><th>Type</th>
+          <th>Status</th><th>Uploaded</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in documents %}
+        <tr>
+          <td><code class="small">{{ doc.doc_id }}</code></td>
+          <td>{{ doc.title }}</td>
+          <td class="small text-muted">{{ doc.get_doc_type_display }}</td>
+          <td>
+            <span class="badge badge-status
+              {% if doc.status == 'VERIFIED' %}bg-success
+              {% elif doc.status == 'SUBMITTED' %}bg-warning text-dark
+              {% elif doc.status == 'REJECTED' %}bg-danger
+              {% else %}bg-secondary{% endif %}">
+              {{ doc.status }}
+            </span>
+          </td>
+          <td class="text-muted small">{{ doc.created_at|date:"d M Y" }}</td>
+          <td><a href="{% url 'portal:document_detail' doc.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted p-4 mb-0">No documents uploaded yet.
+      <a href="{% url 'portal:document_upload' %}">Upload one</a>.
+    </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

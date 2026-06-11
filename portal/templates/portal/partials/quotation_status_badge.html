@@ -1,0 +1,13 @@
+{% if quotation.status == "DRAFT" %}
+  <span class="badge bg-secondary">DRAFT</span>
+{% elif quotation.status == "ISSUED" %}
+  <span class="badge bg-warning text-dark">ISSUED</span>
+{% elif quotation.status == "ACCEPTED" %}
+  <span class="badge bg-success">ACCEPTED</span>
+{% elif quotation.status == "REJECTED" %}
+  <span class="badge bg-danger">REJECTED</span>
+{% elif quotation.status == "EXPIRED" %}
+  <span class="badge bg-dark">EXPIRED</span>
+{% else %}
+  <span class="badge bg-secondary">{{ quotation.status }}</span>
+{% endif %}

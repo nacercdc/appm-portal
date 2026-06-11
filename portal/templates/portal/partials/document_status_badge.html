@@ -1,0 +1,11 @@
+{% if document.status == "DRAFT" %}
+  <span class="badge bg-secondary">DRAFT</span>
+{% elif document.status == "SUBMITTED" %}
+  <span class="badge bg-warning text-dark">SUBMITTED</span>
+{% elif document.status == "VERIFIED" %}
+  <span class="badge bg-success">VERIFIED</span>
+{% elif document.status == "REJECTED" %}
+  <span class="badge bg-danger">REJECTED</span>
+{% else %}
+  <span class="badge bg-secondary">{{ document.status }}</span>
+{% endif %}
