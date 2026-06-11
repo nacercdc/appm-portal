@@ -151,7 +151,6 @@ def arrived_shipment(db, confirmed_order, appm_user):
 @pytest.fixture
 def passed_inspection(db, arrived_shipment, appm_user):
     rct = ReceiptNote.objects.create(
-        order=arrived_shipment.order,
         member_state=arrived_shipment.order.member_state,
         shipment=arrived_shipment,
         received_by=appm_user, status="ACKNOWLEDGED",
