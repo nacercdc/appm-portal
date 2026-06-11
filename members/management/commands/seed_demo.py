@@ -1178,6 +1178,16 @@ class Command(BaseCommand):
             f"  {doc_count} documents created, {ver_count} version records"
         )
 
+        # ── 16. REST API tokens (Sprint 10) ──────────────────────
+        self.stdout.write(self.style.MIGRATE_LABEL("\nREST API tokens (Sprint 10)"))
+        from rest_framework.authtoken.models import Token
+        token_count = 0
+        for u in User.objects.all():
+            _, created = Token.objects.get_or_create(user=u)
+            if created:
+                token_count += 1
+        self.stdout.write(f"  {token_count} API tokens created (1 per user)")
+
         # ── Summary ───────────────────────────────────────────────
         from members.models import MemberState, User
         self.stdout.write("\n" + "─" * 50)

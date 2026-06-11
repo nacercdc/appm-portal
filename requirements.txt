@@ -30,3 +30,6 @@ ruff>=0.4
 
 # Localisation
 django-rosetta>=0.10
+
+# REST API
+djangorestframework>=3.15
