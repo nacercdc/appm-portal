@@ -74,7 +74,7 @@ def appm_user(db):
 @pytest.fixture
 def ms_client(ms_user):
     c = Client()
-    c.login(username="rw_portal_user", password="portal_pass123")
+    c.force_login(ms_user)
     return c
 
 
@@ -191,7 +191,7 @@ def test_dashboard_requires_login():
 @pytest.mark.django_db
 def test_appm_user_denied_dashboard(appm_user):
     c = Client()
-    c.login(username="appm_portal_staff", password="portal_pass123")
+    c.force_login(appm_user)
     r = c.get(reverse("portal:dashboard"))
     assert r.status_code == 403
 
