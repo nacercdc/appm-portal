@@ -56,7 +56,7 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = ["id", "product_id", "name", "description", "unit_of_measure",
-                  "category", "category_name", "notes", "status", "who_pq_status"]
+                  "category", "category_name", "status", "who_pq_status"]
 
 
 # ── Inquiries ─────────────────────────────────────────────────────────────────
@@ -71,7 +71,7 @@ class InquiryLineItemSerializer(serializers.ModelSerializer):
 
 
 class InquirySerializer(serializers.ModelSerializer):
-    items = InquiryLineItemSerializer(many=True, read_only=True)
+    line_items = InquiryLineItemSerializer(many=True, read_only=True)
     member_state_name = serializers.CharField(
         source="member_state.name", read_only=True
     )
