@@ -89,8 +89,6 @@ def product(db):
         defaults={"category": cat, "unit_of_measure": "vial"},
     )
     if p.status == "DRAFT":
-        p.submit(); p.save()
-        p = Product.objects.get(pk=p.pk)
         p.activate(); p.save()
     return Product.objects.get(pk=p.pk)
 
@@ -107,6 +105,7 @@ def inquiry(db, member_state, ms_user):
 
 @pytest.fixture
 def submitted_inquiry(db, inquiry):
+    from inquiries.models import Inquiry
     inq = Inquiry.objects.get(pk=inquiry.pk)
     inq.submit()
     inq.save()
@@ -115,6 +114,7 @@ def submitted_inquiry(db, inquiry):
 
 @pytest.fixture
 def accepted_inquiry(db, submitted_inquiry):
+    from inquiries.models import Inquiry
     inq = Inquiry.objects.get(pk=submitted_inquiry.pk)
     inq.take_for_review()
     inq.save()
