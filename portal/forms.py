@@ -163,9 +163,11 @@ class ProcurementPlanItemForm(forms.ModelForm):
 
 
 def _build_plan_item_formset():
-    from planning.models import ProcurementPlan, ProcurementPlanItem
-    return inlineformset_factory(
-        ProcurementPlan,
+    from django.forms import modelformset_factory
+    from planning.models import ProcurementPlanItem
+    # Use modelformset_factory (not inline) so no parent instance is needed
+    # at validation time. The view assigns item.plan after save(commit=False).
+    return modelformset_factory(
         ProcurementPlanItem,
         form=ProcurementPlanItemForm,
         extra=1,

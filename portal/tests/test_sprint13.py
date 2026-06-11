@@ -52,16 +52,17 @@ def ms_client(ms_user):
 @pytest.fixture
 def published_agreement(db):
     from agreements.models import AgreementVersion
-    from members.models import User
-    admin = User.objects.filter(is_superuser=True).first()
+    # Must use FSM transitions — protected=True blocks direct assignment.
     agr = AgreementVersion(
         title="APPM Platform Terms & Conditions v1",
         effective_date=date(2026, 1, 1),
-        is_current=True,
     )
-    agr.status = AgreementVersion.Status.PUBLISHED
-    agr.save()
-    return agr
+    agr.save()                   # status=DRAFT
+    agr.submit_for_approval()
+    agr.save()                   # status=PENDING_APPROVAL
+    agr.publish()
+    agr.save()                   # status=PUBLISHED, is_current=True
+    return AgreementVersion.objects.get(pk=agr.pk)
 
 
 # ──────────────────────────── agreement view ──────────────────────────────────

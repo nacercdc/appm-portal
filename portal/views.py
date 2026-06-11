@@ -635,8 +635,14 @@ class PlanCreateView(MemberStateRequiredMixin, TemplateView):
     template_name = "portal/planning/create.html"
 
     def _get_form_and_formset(self, data=None):
+        from planning.models import ProcurementPlanItem
         form = ProcurementPlanForm(self.member_state, data)
-        formset = ProcurementPlanItemFormSet(data, prefix="items")
+        # modelformset needs queryset=none() so existing unrelated items don't appear
+        formset = ProcurementPlanItemFormSet(
+            data,
+            prefix="items",
+            queryset=ProcurementPlanItem.objects.none(),
+        )
         return form, formset
 
     def get(self, request, *args, **kwargs):
