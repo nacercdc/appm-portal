@@ -154,6 +154,7 @@ def passed_inspection(db, arrived_shipment, appm_user):
         member_state=arrived_shipment.order.member_state,
         shipment=arrived_shipment,
         received_by=appm_user, status="ACKNOWLEDGED",
+        receipt_date=date(2026, 5, 31),
     )
     ins = InspectionReport.objects.create(
         receipt_note=rct,
