@@ -1042,8 +1042,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.MIGRATE_LABEL("\nDocument Management (Sprint 9)"))
         from documents.models import Document, DocumentVersion, DocType, DocStatus
 
-        ke_ms   = member_states.get("Kenya")
-        ng_ms   = member_states.get("Nigeria")
+        ke_ms   = ms_map.get("Kenya", (None,))[0]
+        ng_ms   = ms_map.get("Nigeria", (None,))[0]
         ke_proc = User.objects.filter(username="ke_proc_01").first()
         appm_cs = User.objects.filter(username="appm_cs_demo").first() \
                   or User.objects.filter(is_appm_staff=True).first()
