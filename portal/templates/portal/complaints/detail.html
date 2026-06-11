@@ -1,0 +1,85 @@
+{% extends "portal/base.html" %}
+{% block title %}Complaint {{ complaint.complaint_id }} — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-exclamation-triangle me-2"></i>{{ complaint.complaint_id }}</h4>
+  <a href="{% url 'portal:complaint_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Details -->
+  <div class="col-md-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        Details
+        <span class="badge bg-{% if complaint.status == 'RESOLVED' or complaint.status == 'CLOSED' %}success{% elif complaint.status == 'ESCALATED' %}danger{% elif complaint.status == 'UNDER_INVESTIGATION' %}warning text-dark{% else %}secondary{% endif %}">
+          {{ complaint.status }}
+        </span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted">Title</dt>
+          <dd class="col-sm-7">{{ complaint.title }}</dd>
+          <dt class="col-sm-5 text-muted">Order</dt>
+          <dd class="col-sm-7">{{ complaint.order }}</dd>
+          <dt class="col-sm-5 text-muted">Type</dt>
+          <dd class="col-sm-7">{{ complaint.get_complaint_type_display }}</dd>
+          <dt class="col-sm-5 text-muted">Priority</dt>
+          <dd class="col-sm-7">
+            <span class="badge bg-{% if complaint.priority == 'CRITICAL' %}danger{% elif complaint.priority == 'HIGH' %}warning text-dark{% elif complaint.priority == 'MEDIUM' %}info text-dark{% else %}secondary{% endif %}">
+              {{ complaint.priority }}
+            </span>
+          </dd>
+          <dt class="col-sm-5 text-muted">Submitted By</dt>
+          <dd class="col-sm-7">{{ complaint.submitted_by }}</dd>
+          <dt class="col-sm-5 text-muted">Submitted</dt>
+          <dd class="col-sm-7">{{ complaint.created_at|date:"d M Y H:i" }}</dd>
+        </dl>
+        {% if complaint.description %}
+        <hr>
+        <p class="text-muted small mb-0">{{ complaint.description }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Case notes -->
+  <div class="col-md-7">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Case Notes</div>
+      <div class="card-body p-0">
+        {% for note in case_notes %}
+        <div class="p-3 {% if not forloop.last %}border-bottom{% endif %}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-semibold small">{{ note.author }}</span>
+            <span class="text-muted small">{{ note.created_at|date:"d M Y H:i" }}</span>
+          </div>
+          <p class="mb-0 small">{{ note.note }}</p>
+        </div>
+        {% empty %}
+        <div class="p-3 text-muted">No case notes yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if complaint.status != "CLOSED" and complaint.status != "RESOLVED" %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Add a Note</div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          {{ note_form.note }}
+          {% if note_form.note.errors %}
+            <div class="text-danger small mt-1">{{ note_form.note.errors.0 }}</div>
+          {% endif %}
+          <button type="submit" class="btn btn-sm btn-primary mt-2">Add Note</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

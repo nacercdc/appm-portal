@@ -92,11 +92,49 @@
       </ul>
 
       <p class="sidebar-heading">Documents</p>
-      <ul class="nav flex-column">
+      <ul class="nav flex-column mb-2">
         <li class="nav-item">
           <a class="nav-link {% if 'document' in request.resolver_match.url_name %}active{% endif %}"
              href="{% url 'portal:document_list' %}">
             <i class="bi bi-folder2"></i> Documents
+          </a>
+        </li>
+      </ul>
+
+      <p class="sidebar-heading">Post-Delivery</p>
+      <ul class="nav flex-column mb-2">
+        <li class="nav-item">
+          <a class="nav-link {% if 'receipt' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:receipt_list' %}">
+            <i class="bi bi-clipboard-check"></i> Receipts
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if 'complaint' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:complaint_list' %}">
+            <i class="bi bi-exclamation-triangle"></i> Complaints
+          </a>
+        </li>
+      </ul>
+
+      <p class="sidebar-heading">Account</p>
+      <ul class="nav flex-column">
+        <li class="nav-item">
+          <a class="nav-link {% if 'notification' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:notification_list' %}">
+            <i class="bi bi-bell"></i> Notifications
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if 'address' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:address_list' %}">
+            <i class="bi bi-geo-alt"></i> Addresses
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if 'profile' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:profile' %}">
+            <i class="bi bi-building"></i> Profile
           </a>
         </li>
       </ul>

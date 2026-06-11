@@ -1,0 +1,88 @@
+{% extends "portal/base.html" %}
+{% block title %}My Profile — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-building me-2"></i>{{ ms.name }} — Profile</h4>
+  <a href="{% url 'portal:profile_edit' %}" class="btn btn-sm btn-primary">
+    <i class="bi bi-pencil me-1"></i>Edit Contact Info
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Contact -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Primary Contact</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted">Name</dt>
+          <dd class="col-sm-7">{{ ms.primary_contact_name|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Email</dt>
+          <dd class="col-sm-7">{{ ms.primary_contact_email|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Phone</dt>
+          <dd class="col-sm-7">{{ ms.primary_contact_phone|default:"—" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Member-state info (read-only) -->
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Member State Details</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted">Country</dt>
+          <dd class="col-sm-7">{{ ms.country }}</dd>
+          <dt class="col-sm-5 text-muted">Region</dt>
+          <dd class="col-sm-7">{{ ms.region }}</dd>
+          <dt class="col-sm-5 text-muted">Status</dt>
+          <dd class="col-sm-7">
+            <span class="badge bg-{% if ms.status == 'ACTIVE' %}success{% else %}secondary{% endif %}">
+              {{ ms.status }}
+            </span>
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users -->
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Portal Users</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Username</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td>{{ u.username }}</td>
+              <td>{{ u.get_full_name|default:"—" }}</td>
+              <td>{{ u.email|default:"—" }}</td>
+              <td>
+                {% if u.is_active %}
+                  <i class="bi bi-check-circle-fill text-success"></i>
+                {% else %}
+                  <i class="bi bi-x-circle-fill text-danger"></i>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted">No users found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

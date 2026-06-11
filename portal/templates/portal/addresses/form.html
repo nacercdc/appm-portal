@@ -1,0 +1,38 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ action }} Address — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-geo-alt me-2"></i>{{ action }} Delivery Address</h4>
+  <a href="{% url 'portal:address_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+<div class="row">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+            <div class="col-{% if field.name == 'label' or field.name == 'street' or field.name == 'is_default' %}12{% else %}6{% endif %}">
+              <label class="form-label fw-semibold">{{ field.label }}</label>
+              <div>{{ field }}</div>
+              {% if field.errors %}
+                <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">{{ action }} Address</button>
+            <a href="{% url 'portal:address_list' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

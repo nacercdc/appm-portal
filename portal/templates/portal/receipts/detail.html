@@ -1,0 +1,80 @@
+{% extends "portal/base.html" %}
+{% block title %}Receipt {{ receipt.receipt_id }} — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-clipboard-check me-2"></i>Receipt {{ receipt.receipt_id }}</h4>
+  <a href="{% url 'portal:receipt_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Header card -->
+  <div class="col-md-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+        Details
+        <span class="badge bg-{% if receipt.status == 'SUBMITTED' or receipt.status == 'ACKNOWLEDGED' %}success{% elif receipt.status == 'DISPUTED' %}danger{% else %}secondary{% endif %}">
+          {{ receipt.status }}
+        </span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-5 text-muted">Shipment</dt>
+          <dd class="col-sm-7">{{ receipt.shipment }}</dd>
+          <dt class="col-sm-5 text-muted">Receipt Date</dt>
+          <dd class="col-sm-7">{{ receipt.receipt_date|date:"d M Y"|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Received By</dt>
+          <dd class="col-sm-7">{{ receipt.received_by }}</dd>
+          <dt class="col-sm-5 text-muted">Condition Notes</dt>
+          <dd class="col-sm-7">{{ receipt.condition_notes|default:"—" }}</dd>
+        </dl>
+      </div>
+      {% if receipt.status == "DRAFT" %}
+      <div class="card-footer bg-white">
+        <form method="post" action="{% url 'portal:receipt_submit' receipt.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-success">
+            <i class="bi bi-send me-1"></i>Submit Receipt
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Line items -->
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Line Items</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Product</th>
+              <th class="text-end">Qty Ordered</th>
+              <th class="text-end">Qty Received</th>
+              <th>Condition</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in receipt.line_items.all %}
+            <tr>
+              <td>{{ item.product }}</td>
+              <td class="text-end">{{ item.quantity_ordered }}</td>
+              <td class="text-end">{{ item.quantity_received }}</td>
+              <td>{{ item.condition|default:"—" }}</td>
+              <td class="text-muted small">{{ item.notes|default:"" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted">No line items.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

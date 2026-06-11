@@ -1,0 +1,3 @@
+<span class="badge bg-{% if receipt.status == 'SUBMITTED' or receipt.status == 'ACKNOWLEDGED' %}success{% elif receipt.status == 'DISPUTED' %}danger{% else %}secondary{% endif %}">
+  {{ receipt.status }}
+</span>

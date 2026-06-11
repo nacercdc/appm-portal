@@ -17,13 +17,20 @@ from django.views.generic import (
 )
 from django_fsm import TransitionNotAllowed
 
+from complaints.models import CaseNote, Complaint
 from documents.models import Document, DocStatus
 from inquiries.models import Inquiry
+from notifications.models import Notification
 from orders.models import Order
 from quotations.models import Quotation
+from receipts.models import ReceiptNote
 from shipments.models import Shipment
 
-from .forms import DocumentUploadForm, InquiryForm, InquiryLineItemFormSet
+from .forms import (
+    CaseNoteForm, ComplaintForm, DeliveryAddressForm,
+    DocumentUploadForm, InquiryForm, InquiryLineItemFormSet,
+    MemberStateProfileForm,
+)
 from .mixins import MemberStateRequiredMixin
 
 
@@ -292,3 +299,254 @@ def document_submit(request, pk):
         except TransitionNotAllowed:
             messages.error(request, "Cannot submit document in its current state.")
     return redirect("portal:document_detail", pk=pk)
+
+
+# ──────────────────────────── Profile ─────────────────────────────────────────
+
+class ProfileView(MemberStateRequiredMixin, TemplateView):
+    template_name = "portal/profile/view.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["ms"] = self.member_state
+        ctx["users"] = self.member_state.users.all().order_by("username")
+        return ctx
+
+
+class ProfileEditView(MemberStateRequiredMixin, TemplateView):
+    template_name = "portal/profile/edit.html"
+
+    def get(self, request, *args, **kwargs):
+        form = MemberStateProfileForm(instance=self.member_state)
+        return render(request, self.template_name, {"form": form, "ms": self.member_state})
+
+    def post(self, request, *args, **kwargs):
+        form = MemberStateProfileForm(request.POST, instance=self.member_state)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated.")
+            return redirect("portal:profile")
+        return render(request, self.template_name, {"form": form, "ms": self.member_state})
+
+
+# ──────────────────────────── Delivery Addresses ──────────────────────────────
+
+class AddressListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/addresses/list.html"
+    context_object_name = "addresses"
+
+    def get_queryset(self):
+        return self.member_state.delivery_addresses.all()
+
+
+class AddressCreateView(MemberStateRequiredMixin, CreateView):
+    template_name = "portal/addresses/form.html"
+    form_class = DeliveryAddressForm
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["action"] = "Add"
+        return ctx
+
+    def form_valid(self, form):
+        addr = form.save(commit=False)
+        addr.member_state = self.member_state
+        if addr.is_default:
+            self.member_state.delivery_addresses.update(is_default=False)
+        addr.save()
+        messages.success(self.request, "Delivery address added.")
+        return redirect("portal:address_list")
+
+
+class AddressEditView(MemberStateRequiredMixin, TemplateView):
+    template_name = "portal/addresses/form.html"
+
+    def _get_address(self):
+        from members.models import DeliveryAddress
+        return get_object_or_404(
+            DeliveryAddress, pk=self.kwargs["pk"], member_state=self.member_state
+        )
+
+    def get(self, request, *args, **kwargs):
+        addr = self._get_address()
+        form = DeliveryAddressForm(instance=addr)
+        return render(request, self.template_name, {"form": form, "action": "Edit", "address": addr})
+
+    def post(self, request, *args, **kwargs):
+        addr = self._get_address()
+        form = DeliveryAddressForm(request.POST, instance=addr)
+        if form.is_valid():
+            if form.cleaned_data.get("is_default"):
+                self.member_state.delivery_addresses.exclude(pk=addr.pk).update(is_default=False)
+            form.save()
+            messages.success(request, "Address updated.")
+            return redirect("portal:address_list")
+        return render(request, self.template_name, {"form": form, "action": "Edit", "address": addr})
+
+
+def address_delete(request, pk):
+    """POST only — delete a delivery address."""
+    if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
+        raise PermissionDenied
+    from members.models import DeliveryAddress
+    addr = get_object_or_404(DeliveryAddress, pk=pk, member_state=request.user.member_state)
+    if request.method == "POST":
+        addr.delete()
+        messages.success(request, "Address deleted.")
+    return redirect("portal:address_list")
+
+
+# ──────────────────────────── Receipts ────────────────────────────────────────
+
+class ReceiptListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/receipts/list.html"
+    context_object_name = "receipts"
+    paginate_by = 20
+
+    def get_queryset(self):
+        return ReceiptNote.objects.filter(
+            member_state=self.member_state
+        ).select_related("shipment").order_by("-created_at")
+
+
+class ReceiptDetailView(MemberStateRequiredMixin, DetailView):
+    template_name = "portal/receipts/detail.html"
+    context_object_name = "receipt"
+
+    def get_queryset(self):
+        return ReceiptNote.objects.filter(
+            member_state=self.member_state
+        ).prefetch_related("line_items__product")
+
+
+def receipt_submit(request, pk):
+    """HTMX POST — submit a receipt note."""
+    if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
+        raise PermissionDenied
+    receipt = get_object_or_404(ReceiptNote, pk=pk, member_state=request.user.member_state)
+    if request.method == "POST":
+        try:
+            r = ReceiptNote.objects.get(pk=pk)
+            r.submit()
+            r.save()
+            r = ReceiptNote.objects.get(pk=pk)
+            if request.headers.get("HX-Request"):
+                return render(request, "portal/partials/receipt_status_badge.html", {"receipt": r})
+            messages.success(request, "Receipt note submitted.")
+        except TransitionNotAllowed:
+            messages.error(request, "Cannot submit receipt note in its current state.")
+    return redirect("portal:receipt_detail", pk=pk)
+
+
+# ──────────────────────────── Complaints ──────────────────────────────────────
+
+class ComplaintListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/complaints/list.html"
+    context_object_name = "complaints"
+    paginate_by = 20
+
+    def get_queryset(self):
+        return Complaint.objects.filter(
+            member_state=self.member_state
+        ).order_by("-created_at")
+
+
+class ComplaintCreateView(MemberStateRequiredMixin, TemplateView):
+    template_name = "portal/complaints/create.html"
+
+    def get(self, request, *args, **kwargs):
+        form = ComplaintForm(self.member_state)
+        return render(request, self.template_name, {"form": form})
+
+    def post(self, request, *args, **kwargs):
+        form = ComplaintForm(self.member_state, request.POST)
+        if form.is_valid():
+            complaint = form.save(commit=False)
+            complaint.member_state = self.member_state
+            complaint.submitted_by = request.user
+            complaint.save()
+            messages.success(request, f"Complaint {complaint.complaint_id} submitted.")
+            return redirect("portal:complaint_detail", pk=complaint.pk)
+        return render(request, self.template_name, {"form": form})
+
+
+class ComplaintDetailView(MemberStateRequiredMixin, DetailView):
+    template_name = "portal/complaints/detail.html"
+    context_object_name = "complaint"
+
+    def get_queryset(self):
+        return Complaint.objects.filter(
+            member_state=self.member_state
+        ).prefetch_related("case_notes__author")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["note_form"] = CaseNoteForm()
+        # Only show non-internal notes to MS users
+        ctx["case_notes"] = self.object.case_notes.filter(is_internal=False)
+        return ctx
+
+    def post(self, request, *args, **kwargs):
+        """Add a case note."""
+        self.object = self.get_object()
+        form = CaseNoteForm(request.POST)
+        if form.is_valid():
+            CaseNote.objects.create(
+                complaint=self.object,
+                author=request.user,
+                note=form.cleaned_data["note"],
+                is_internal=False,
+            )
+            messages.success(request, "Note added.")
+            return redirect("portal:complaint_detail", pk=self.object.pk)
+        ctx = self.get_context_data()
+        ctx["note_form"] = form
+        return self.render_to_response(ctx)
+
+
+# ──────────────────────────── Notifications ───────────────────────────────────
+
+class NotificationListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/notifications/list.html"
+    context_object_name = "notifications"
+    paginate_by = 30
+
+    def get_queryset(self):
+        return Notification.objects.filter(
+            recipient=self.request.user
+        ).order_by("-created_at")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["unread_count"] = Notification.objects.filter(
+            recipient=self.request.user, is_read=False
+        ).count()
+        return ctx
+
+
+def notification_mark_read(request, pk):
+    """HTMX POST — mark a single notification as read."""
+    if not request.user.is_authenticated:
+        raise PermissionDenied
+    from django.utils import timezone
+    notif = get_object_or_404(Notification, pk=pk, recipient=request.user)
+    if request.method == "POST":
+        notif.is_read = True
+        notif.read_at = timezone.now()
+        notif.save(update_fields=["is_read", "read_at"])
+        if request.headers.get("HX-Request"):
+            return render(request, "portal/partials/notification_row.html", {"notif": notif})
+    return redirect("portal:notification_list")
+
+
+def notification_mark_all_read(request):
+    """POST — mark all notifications as read."""
+    if not request.user.is_authenticated:
+        raise PermissionDenied
+    if request.method == "POST":
+        from django.utils import timezone
+        Notification.objects.filter(
+            recipient=request.user, is_read=False
+        ).update(is_read=True, read_at=timezone.now())
+        messages.success(request, "All notifications marked as read.")
+    return redirect("portal:notification_list")

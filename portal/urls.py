@@ -32,4 +32,29 @@ urlpatterns = [
     path("documents/upload/", views.DocumentUploadView.as_view(), name="document_upload"),
     path("documents/<int:pk>/", views.DocumentDetailView.as_view(), name="document_detail"),
     path("documents/<int:pk>/submit/", views.document_submit, name="document_submit"),
+
+    # Profile
+    path("profile/", views.ProfileView.as_view(), name="profile"),
+    path("profile/edit/", views.ProfileEditView.as_view(), name="profile_edit"),
+
+    # Delivery addresses
+    path("addresses/", views.AddressListView.as_view(), name="address_list"),
+    path("addresses/new/", views.AddressCreateView.as_view(), name="address_create"),
+    path("addresses/<int:pk>/edit/", views.AddressEditView.as_view(), name="address_edit"),
+    path("addresses/<int:pk>/delete/", views.address_delete, name="address_delete"),
+
+    # Receipts
+    path("receipts/", views.ReceiptListView.as_view(), name="receipt_list"),
+    path("receipts/<int:pk>/", views.ReceiptDetailView.as_view(), name="receipt_detail"),
+    path("receipts/<int:pk>/submit/", views.receipt_submit, name="receipt_submit"),
+
+    # Complaints
+    path("complaints/", views.ComplaintListView.as_view(), name="complaint_list"),
+    path("complaints/new/", views.ComplaintCreateView.as_view(), name="complaint_create"),
+    path("complaints/<int:pk>/", views.ComplaintDetailView.as_view(), name="complaint_detail"),
+
+    # Notifications
+    path("notifications/", views.NotificationListView.as_view(), name="notification_list"),
+    path("notifications/<int:pk>/read/", views.notification_mark_read, name="notification_mark_read"),
+    path("notifications/read-all/", views.notification_mark_all_read, name="notification_mark_all_read"),
 ]
