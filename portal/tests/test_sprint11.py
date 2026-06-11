@@ -447,7 +447,7 @@ def test_document_upload_post(ms_client, member_state):
             "file_name": "uploaded.pdf",
             "file_size_bytes": "",
             "mime_type": "application/pdf",
-            "notes": "",
+            "description": "",
         },
         follow=True,
     )

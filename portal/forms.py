@@ -56,12 +56,13 @@ class DocumentUploadForm(forms.ModelForm):
             "file_name",
             "file_size_bytes",
             "mime_type",
-            "notes",
+            "description",
         ]
         widgets = {
             "file_reference": forms.TextInput(attrs={"placeholder": "Storage path or URL"}),
-            "notes": forms.Textarea(attrs={"rows": 2}),
+            "description": forms.Textarea(attrs={"rows": 2}),
         }
         help_texts = {
             "file_reference": "Paste the storage path returned after uploading the file.",
+            "description": "Optional description of this document.",
         }
