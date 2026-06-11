@@ -23,6 +23,17 @@ class APPMAdminSite(AdminSite):
         """Allow active users with is_staff=True (all APPM roles)."""
         return request.user.is_active and request.user.is_staff
 
+    def has_module_perms(self, request, app_label):
+        """
+        All APPM staff can see every registered app in the back-office index.
+        Individual ModelAdmin views still control per-object CRUD via their
+        own has_*_permission overrides (many already check is_appm_staff).
+        Superusers always pass through Django's default logic.
+        """
+        if request.user.is_active and request.user.is_staff:
+            return True
+        return super().has_module_perms(request, app_label)
+
 
     def index(self, request, extra_context=None):
         """Inject M13 dashboard aggregations into the index context."""

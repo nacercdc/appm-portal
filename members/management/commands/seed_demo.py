@@ -242,10 +242,12 @@ class Command(BaseCommand):
             except Group.DoesNotExist:
                 self.stderr.write(f"  WARN: group '{group_name}' not found — run seed_groups first")
                 continue
+            is_superuser = (group_name == "appm_admin")
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults=dict(first_name=fname, last_name=lname,
                               is_appm_staff=is_appm, is_staff=is_appm,
+                              is_superuser=is_superuser,
                               must_change_password=False,
                               is_active=True, email=f"{username}@appm.africacdc.org"),
             )

@@ -171,7 +171,11 @@ def _build_plan_item_formset():
         ProcurementPlan,
         ProcurementPlanItem,
         form=ProcurementPlanItemForm,
-        extra=1,
+        # extra=0: GET renders exactly max(0, min_num)+0 = 1 form so
+        # TOTAL_FORMS=1. extra=1 would give TOTAL_FORMS=2; form-1's
+        # 'priority' default ('MEDIUM') makes has_changed()=True even
+        # with no POST data, which breaks empty_permitted skipping.
+        extra=0,
         can_delete=True,
         min_num=1,
         validate_min=True,
