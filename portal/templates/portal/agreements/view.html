@@ -1,0 +1,139 @@
+{% extends "portal/base.html" %}
+{% block title %}Platform Agreement — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-file-earmark-check me-2"></i>Platform Agreement</h4>
+  {% if accepted %}
+  <span class="badge bg-success fs-6">
+    <i class="bi bi-check-circle-fill me-1"></i>Agreement Accepted
+  </span>
+  {% else %}
+  <span class="badge bg-warning text-dark fs-6">
+    <i class="bi bi-exclamation-triangle me-1"></i>Acceptance Required
+  </span>
+  {% endif %}
+</div>
+
+{% if not current %}
+<div class="alert alert-info">
+  <i class="bi bi-info-circle me-2"></i>
+  No agreement has been published yet. Please contact APPM for assistance.
+</div>
+{% else %}
+
+<!-- Current agreement card -->
+<div class="row g-4">
+  <div class="col-md-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        Current Agreement
+        <span class="badge bg-success">{{ current.status }}</span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-3">
+          <dt class="col-sm-4 text-muted">Version</dt>
+          <dd class="col-sm-8"><code>{{ current.version_id }}</code></dd>
+          <dt class="col-sm-4 text-muted">Title</dt>
+          <dd class="col-sm-8">{{ current.title }}</dd>
+          <dt class="col-sm-4 text-muted">Effective Date</dt>
+          <dd class="col-sm-8">{{ current.effective_date|date:"d M Y" }}</dd>
+          <dt class="col-sm-4 text-muted">Published</dt>
+          <dd class="col-sm-8">{{ current.published_at|date:"d M Y H:i"|default:"—" }}</dd>
+        </dl>
+
+        {% if current.summary_notes %}
+        <div class="alert alert-light border mb-3">
+          <strong>Summary of Changes:</strong><br>
+          {{ current.summary_notes|linebreaksbr }}
+        </div>
+        {% endif %}
+
+        <!-- Document download / view trigger -->
+        {% if current.document %}
+        <a href="{{ current.document.url }}"
+           target="_blank"
+           class="btn btn-outline-primary mb-3"
+           hx-post="{% url 'portal:agreement_mark_viewed' current.pk %}"
+           hx-target="#accept-section"
+           hx-swap="innerHTML"
+           hx-trigger="click">
+          <i class="bi bi-file-earmark-pdf me-2"></i>Open Agreement Document
+        </a>
+        {% else %}
+        <!-- If no file uploaded yet, still allow marking viewed for demo purposes -->
+        <button type="button"
+                class="btn btn-outline-primary mb-3"
+                hx-post="{% url 'portal:agreement_mark_viewed' current.pk %}"
+                hx-target="#accept-section"
+                hx-swap="innerHTML"
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+          <i class="bi bi-eye me-2"></i>Mark Document as Viewed
+        </button>
+        {% endif %}
+
+        <!-- Accept section — swapped by HTMX after viewed -->
+        <div id="accept-section">
+          {% include "portal/partials/agreement_accept_button.html" %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Status panel -->
+  <div class="col-md-5">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Acceptance Status</div>
+      <div class="card-body">
+        {% if accepted %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <i class="bi bi-check-circle-fill text-success fs-3"></i>
+          <div>
+            <div class="fw-semibold">Accepted</div>
+            <div class="text-muted small">by {{ acceptance.accepted_by }} on {{ acceptance.accepted_at|date:"d M Y H:i" }}</div>
+          </div>
+        </div>
+        {% else %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <i class="bi bi-hourglass-split text-warning fs-3"></i>
+          <div>
+            <div class="fw-semibold">Pending Acceptance</div>
+            <div class="text-muted small">Open and read the agreement document, then click Accept.</div>
+          </div>
+        </div>
+        {% endif %}
+
+        <hr>
+        <p class="text-muted small mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          Accepting the agreement is required before submitting inquiries or procurement plans.
+          The acceptance record is permanent and cannot be modified.
+        </p>
+      </div>
+    </div>
+
+    <!-- Agreement history -->
+    {% if history %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Acceptance History</div>
+      <div class="list-group list-group-flush">
+        {% for rec in history %}
+        <div class="list-group-item py-2">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <code class="small">{{ rec.agreement_version.version_id }}</code>
+              <div class="text-muted small">{{ rec.accepted_by }} · {{ rec.accepted_at|date:"d M Y" }}</div>
+            </div>
+            <i class="bi bi-check-circle-fill text-success mt-1"></i>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endif %}
+{% endblock %}

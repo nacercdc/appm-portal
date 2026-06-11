@@ -17,6 +17,7 @@ from django.views.generic import (
 )
 from django_fsm import TransitionNotAllowed
 
+from agreements.models import AgreementVersion, MSAgreementAcceptance
 from complaints.models import CaseNote, Complaint
 from documents.models import Document, DocStatus
 from funding.models import FundingAllocation
@@ -683,3 +684,129 @@ def plan_submit(request, pk):
         except TransitionNotAllowed:
             messages.error(request, "Cannot submit plan in its current state.")
     return redirect("portal:plan_detail", pk=pk)
+
+
+# ──────────────────────────── Agreement / MoU ─────────────────────────────────
+
+class AgreementView(MemberStateRequiredMixin, TemplateView):
+    """
+    Single-page agreement hub:
+    - Shows the current published AgreementVersion (if any)
+    - Shows the MS's acceptance status
+    - Lists prior acceptances for audit trail
+    BR-WF002-05: user must mark document as viewed before Accept button is enabled.
+    """
+    template_name = "portal/agreements/view.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ms = self.member_state
+
+        # Current published agreement
+        try:
+            current = AgreementVersion.objects.get(is_current=True)
+        except AgreementVersion.DoesNotExist:
+            current = None
+
+        # Has this MS already accepted the current version?
+        accepted = False
+        acceptance = None
+        if current:
+            try:
+                acceptance = MSAgreementAcceptance.objects.get(
+                    member_state=ms, agreement_version=current
+                )
+                accepted = True
+            except MSAgreementAcceptance.DoesNotExist:
+                pass
+
+        # document_viewed flag stored in session (BR-WF002-05)
+        viewed_key = f"agreement_viewed_{current.pk}" if current else None
+        document_viewed = bool(viewed_key and self.request.session.get(viewed_key))
+
+        # Acceptance history (all versions)
+        history = MSAgreementAcceptance.objects.filter(
+            member_state=ms
+        ).select_related("agreement_version", "accepted_by").order_by("-accepted_at")
+
+        ctx.update({
+            "current": current,
+            "ms": ms,
+            "accepted": accepted,
+            "acceptance": acceptance,
+            "document_viewed": document_viewed,
+            "history": history,
+        })
+        return ctx
+
+
+def agreement_mark_viewed(request, pk):
+    """
+    HTMX POST — sets session flag indicating the MS user has opened/viewed the document.
+    Required before the Accept button is unlocked (BR-WF002-05).
+    """
+    if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
+        raise PermissionDenied
+    agreement = get_object_or_404(AgreementVersion, pk=pk, is_current=True)
+    if request.method == "POST":
+        request.session[f"agreement_viewed_{pk}"] = True
+        if request.headers.get("HX-Request"):
+            return render(
+                request,
+                "portal/partials/agreement_accept_button.html",
+                {"current": agreement, "document_viewed": True, "accepted": False},
+            )
+    return redirect("portal:agreement")
+
+
+def agreement_accept(request):
+    """
+    POST — creates an immutable MSAgreementAcceptance record.
+    Guards:
+      - document must have been viewed this session (BR-WF002-05)
+      - not already accepted for the current version
+      - current agreement must exist
+    """
+    if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
+        raise PermissionDenied
+    if request.method != "POST":
+        return redirect("portal:agreement")
+
+    try:
+        current = AgreementVersion.objects.get(is_current=True)
+    except AgreementVersion.DoesNotExist:
+        messages.error(request, "No published agreement found.")
+        return redirect("portal:agreement")
+
+    ms = request.user.member_state
+
+    # BR-WF002-05: document must have been viewed
+    if not request.session.get(f"agreement_viewed_{current.pk}"):
+        messages.warning(request, "Please open and read the agreement document before accepting.")
+        return redirect("portal:agreement")
+
+    # Already accepted?
+    if MSAgreementAcceptance.objects.filter(
+        member_state=ms, agreement_version=current
+    ).exists():
+        messages.info(request, "You have already accepted this agreement version.")
+        return redirect("portal:agreement")
+
+    # Record acceptance
+    client_ip = (
+        request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+        or request.META.get("REMOTE_ADDR")
+    )
+    MSAgreementAcceptance.objects.create(
+        member_state=ms,
+        agreement_version=current,
+        accepted_by=request.user,
+        accepted_ip=client_ip or None,
+        document_viewed=True,
+    )
+    messages.success(
+        request,
+        f"Agreement {current.version_id} accepted successfully. "
+        "You can now submit inquiries and procurement plans."
+    )
+    return redirect("portal:agreement")

@@ -65,6 +65,11 @@ urlpatterns = [
     # Funding
     path("funding/", views.FundingListView.as_view(), name="funding_list"),
 
+    # Agreement / MoU
+    path("agreement/", views.AgreementView.as_view(), name="agreement"),
+    path("agreement/<int:pk>/viewed/", views.agreement_mark_viewed, name="agreement_mark_viewed"),
+    path("agreement/accept/", views.agreement_accept, name="agreement_accept"),
+
     # Procurement Planning
     path("plans/", views.PlanListView.as_view(), name="plan_list"),
     path("plans/new/", views.PlanCreateView.as_view(), name="plan_create"),

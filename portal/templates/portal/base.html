@@ -150,6 +150,15 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link {% if 'agreement' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:agreement' %}">
+            <i class="bi bi-file-earmark-check"></i> Agreement
+            {% if request.user.member_state.agreement_status == 'PENDING' %}
+            <span class="badge bg-warning text-dark ms-1" style="font-size:.6rem">!</span>
+            {% endif %}
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link {% if 'profile' in request.resolver_match.url_name %}active{% endif %}"
              href="{% url 'portal:profile' %}">
             <i class="bi bi-building"></i> Profile
@@ -169,6 +178,17 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
       </div>
       {% endfor %}
+
+      {% if request.user.is_authenticated and request.user.member_state and request.user.member_state.agreement_status == 'PENDING' and request.resolver_match.url_name != 'agreement' %}
+      <div class="alert alert-warning d-flex align-items-center gap-2 py-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>
+          Your member state has not yet accepted the current platform agreement.
+          <a href="{% url 'portal:agreement' %}" class="alert-link">Review and accept now</a>
+          to unlock inquiry submission and procurement planning.
+        </span>
+      </div>
+      {% endif %}
 
       {% block content %}{% endblock %}
     </main>
