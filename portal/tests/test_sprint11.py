@@ -272,25 +272,27 @@ def test_inquiry_create_get(ms_client):
 @pytest.mark.django_db
 def test_inquiry_create_post(ms_client, product, member_state, ms_user):
     from inquiries.models import Inquiry
-    r = ms_client.post(
-        reverse("portal:inquiry_create"),
-        {
-            "title": "New Portal Inquiry",
-            "description": "Test",
-            "expected_delivery_date": "",
-            # formset management
-            "inquirylineitem_set-TOTAL_FORMS": "1",
-            "inquirylineitem_set-INITIAL_FORMS": "0",
-            "inquirylineitem_set-MIN_NUM_FORMS": "1",
-            "inquirylineitem_set-MAX_NUM_FORMS": "1000",
-            "inquirylineitem_set-0-product": str(product.pk),
-            "inquirylineitem_set-0-quantity_requested": "100",
-            "inquirylineitem_set-0-unit_of_measure": "vial",
-            "inquirylineitem_set-0-notes": "",
-            "inquirylineitem_set-0-DELETE": "",
-        },
-        follow=True,
-    )
+    # GET first so the management form (Django 5.x signed token) is correctly seeded.
+    get_r = ms_client.get(reverse("portal:inquiry_create"))
+    assert get_r.status_code == 200
+    formset = get_r.context["formset"]
+    prefix = formset.prefix  # "inquirylineitem_set"
+    mgmt = formset.management_form
+    data = {
+        "title": "New Portal Inquiry",
+        "description": "Test",
+        "expected_delivery_date": "",
+        # management form — copy ALL fields from the rendered form so that
+        # any signed/hash fields Django 5.x adds are included verbatim.
+        **{f"{prefix}-{key}": mgmt[key].value() for key in mgmt.fields},
+        # first line-item form
+        f"{prefix}-0-product": str(product.pk),
+        f"{prefix}-0-quantity_requested": "100",
+        f"{prefix}-0-unit_of_measure": "vial",
+        f"{prefix}-0-notes": "",
+        f"{prefix}-0-DELETE": "",
+    }
+    r = ms_client.post(reverse("portal:inquiry_create"), data, follow=True)
     assert r.status_code == 200
     assert Inquiry.objects.filter(title="New Portal Inquiry").exists()
 

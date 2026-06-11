@@ -184,7 +184,7 @@ class QuotationDetailView(MemberStateRequiredMixin, DetailView):
     def get_queryset(self):
         return Quotation.objects.filter(
             inquiry__member_state=self.member_state
-        ).prefetch_related("items__product")
+        ).prefetch_related("line_items__product")
 
 
 def quotation_accept(request, pk):
@@ -230,7 +230,7 @@ class OrderDetailView(MemberStateRequiredMixin, DetailView):
     def get_queryset(self):
         return Order.objects.filter(
             member_state=self.member_state
-        ).prefetch_related("items__product", "shipments")
+        ).prefetch_related("line_items__product", "shipments")
 
 
 # ──────────────────────────── Documents ───────────────────────────────────────
