@@ -635,14 +635,9 @@ class PlanCreateView(MemberStateRequiredMixin, TemplateView):
     template_name = "portal/planning/create.html"
 
     def _get_form_and_formset(self, data=None):
-        from planning.models import ProcurementPlanItem
+        # is_valid() works without a parent instance; instance is set before save().
         form = ProcurementPlanForm(self.member_state, data)
-        # modelformset needs queryset=none() so existing unrelated items don't appear
-        formset = ProcurementPlanItemFormSet(
-            data,
-            prefix="items",
-            queryset=ProcurementPlanItem.objects.none(),
-        )
+        formset = ProcurementPlanItemFormSet(data)
         return form, formset
 
     def get(self, request, *args, **kwargs):
@@ -656,9 +651,9 @@ class PlanCreateView(MemberStateRequiredMixin, TemplateView):
             plan.member_state = self.member_state
             plan.created_by = request.user
             plan.save()
-            for item_form in formset.save(commit=False):
-                item_form.plan = plan
-                item_form.save()
+            # Set instance BEFORE save so the inline FK is correctly populated.
+            formset.instance = plan
+            formset.save()
             messages.success(request, f"Procurement plan {plan.plan_id} created.")
             return redirect("portal:plan_detail", pk=plan.pk)
         return render(request, self.template_name, {"form": form, "formset": formset})
