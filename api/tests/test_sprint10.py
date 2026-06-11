@@ -479,7 +479,6 @@ def test_funding_sources_appm_accessible(appm_client, ke_ms):
     FundingSource.objects.create(
         name="WHO Grant", fund_type="GRANT", donor="WHO",
         total_amount=Decimal("500000"), currency="USD", status="ACTIVE",
-        created_by=appm_user,
     )
     r = appm_client.get("/api/v1/admin/funding/")
     assert r.status_code == 200
