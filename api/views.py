@@ -125,7 +125,7 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         from catalogue.models import Product
-        return Product.objects.filter(is_active=True).select_related("category")
+        return Product.objects.filter(status="ACTIVE").select_related("category")
 
 
 class InquiryViewSet(viewsets.ModelViewSet):
@@ -146,10 +146,10 @@ class InquiryViewSet(viewsets.ModelViewSet):
         from inquiries.models import Inquiry
         user = self.request.user
         if getattr(user, "is_appm_staff", False):
-            return Inquiry.objects.all().prefetch_related("items")
+            return Inquiry.objects.all().prefetch_related("line_items")
         ms = _ms(self.request)
         if ms:
-            return Inquiry.objects.filter(member_state=ms).prefetch_related("items")
+            return Inquiry.objects.filter(member_state=ms).prefetch_related("line_items")
         return Inquiry.objects.none()
 
     def perform_create(self, serializer):

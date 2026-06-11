@@ -118,11 +118,15 @@ def category(db):
 
 @pytest.fixture
 def product(db, category):
-    p, _ = Product.objects.get_or_create(
-        product_code="VAC-001",
-        defaults={"name": "Test Vaccine", "category": category,
-                  "unit_of_measure": "VIAL", "is_active": True},
+    p, created = Product.objects.get_or_create(
+        name="Test Vaccine",
+        defaults={"category": category, "unit_of_measure": "VIAL"},
     )
+    if created or p.status == "DRAFT":
+        p2 = Product.objects.get(pk=p.pk)
+        p2.activate()
+        p2.save()
+        p = Product.objects.get(pk=p.pk)
     return p
 
 
@@ -145,7 +149,7 @@ def ng_inquiry(db, ng_ms, ms_user_ng):
 @pytest.fixture
 def cycle(db, appm_user):
     return PlanningCycle.objects.create(
-        name="2026 Annual", cycle_type="ANNUAL",
+        name="2026 Annual", cycle_type="ANNUAL", year=2026,
         start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
         created_by=appm_user,
     )
@@ -242,13 +246,11 @@ def test_products_list(ms_client, product):
 
 @pytest.mark.django_db
 def test_products_inactive_hidden(ms_client, category):
-    Product.objects.create(
-        product_code="INACTIVE-001", name="Old Drug",
-        category=category, unit_of_measure="TAB", is_active=False,
-    )
+    p = Product.objects.create(name="Old Drug", category=category, unit_of_measure="TAB")
+    # Product starts as DRAFT so it won't appear in ACTIVE filter
     r = ms_client.get("/api/v1/products/")
-    ids = [p["product_code"] for p in r.data["results"]]
-    assert "INACTIVE-001" not in ids
+    names = [p["name"] for p in r.data["results"]]
+    assert "Old Drug" not in names
 
 
 @pytest.mark.django_db
@@ -297,24 +299,24 @@ def test_inquiry_submit_action(ms_client, ke_inquiry):
 @pytest.mark.django_db
 def test_notifications_own_only(ms_client, ms_user, appm_user):
     Notification.objects.create(
-        recipient=ms_user, event_type="ORDER_CONFIRMED",
-        title="Order confirmed", body="ORD-2026-0001 confirmed",
+        recipient=ms_user, notification_type="ORDER_CONFIRMED",
+        subject="Order confirmed", message="ORD-2026-0001 confirmed",
     )
     Notification.objects.create(
-        recipient=appm_user, event_type="INQUIRY_SUBMITTED",
-        title="New inquiry", body="from KE",
+        recipient=appm_user, notification_type="INQUIRY_SUBMITTED",
+        subject="New inquiry", message="from KE",
     )
     r = ms_client.get("/api/v1/notifications/")
     assert r.status_code == 200
     for n in r.data["results"]:
-        assert n["event_type"] == "ORDER_CONFIRMED"
+        assert n["notification_type"] == "ORDER_CONFIRMED"
 
 
 @pytest.mark.django_db
 def test_notification_mark_read(ms_client, ms_user):
     n = Notification.objects.create(
-        recipient=ms_user, event_type="ORDER_CONFIRMED",
-        title="Test", body="body",
+        recipient=ms_user, notification_type="ORDER_CONFIRMED",
+        subject="Test", message="body",
     )
     r = ms_client.post(f"/api/v1/notifications/{n.pk}/mark_read/")
     assert r.status_code == 200
@@ -325,8 +327,8 @@ def test_notification_mark_read(ms_client, ms_user):
 def test_notification_mark_all_read(ms_client, ms_user):
     for i in range(3):
         Notification.objects.create(
-            recipient=ms_user, event_type="ORDER_CONFIRMED",
-            title=f"N{i}", body="b",
+            recipient=ms_user, notification_type="ORDER_CONFIRMED",
+            subject=f"N{i}", message="b",
         )
     r = ms_client.post("/api/v1/notifications/mark_all_read/")
     assert r.status_code == 200
@@ -456,7 +458,7 @@ def test_workflow_tasks_ms_user_blocked(ms_client, db):
 def test_workflow_task_complete_action(appm_client, appm_user, ke_ms):
     task = WorkflowTask.objects.create(
         title="Review plan", task_type="REVIEW",
-        entity_type="planning.ProcurementPlan", entity_id=1, entity_ref="PLN-2026-0001",
+        entity_type="planning.ProcurementPlan", entity_id="1", entity_ref="PLN-2026-0001",
         assignee=appm_user,
     )
     r = appm_client.post(f"/api/v1/admin/workflow-tasks/{task.pk}/complete/",
@@ -475,9 +477,9 @@ def test_funding_sources_ms_user_blocked(ms_client, db):
 def test_funding_sources_appm_accessible(appm_client, ke_ms):
     from funding.models import FundingSource
     FundingSource.objects.create(
-        name="WHO Grant", source_type="GRANT", donor="WHO",
-        member_state=ke_ms, total_amount=Decimal("500000"),
-        currency="USD", status="ACTIVE",
+        name="WHO Grant", fund_type="GRANT", donor="WHO",
+        total_amount=Decimal("500000"), currency="USD", status="ACTIVE",
+        created_by=appm_user,
     )
     r = appm_client.get("/api/v1/admin/funding/")
     assert r.status_code == 200

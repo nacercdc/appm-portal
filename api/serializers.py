@@ -55,7 +55,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "product_code", "name", "description", "unit_of_measure",
+        fields = ["id", "product_id", "name", "description", "unit_of_measure",
                   "category", "category_name", "is_active", "notes"]
 
 
@@ -80,7 +80,7 @@ class InquirySerializer(serializers.ModelSerializer):
         model = Inquiry
         fields = ["id", "inquiry_id", "title", "description", "status",
                   "member_state", "member_state_name", "submitted_by",
-                  "expected_delivery_date", "created_at", "updated_at", "items"]
+                  "expected_delivery_date", "created_at", "updated_at", "line_items"]
         read_only_fields = ["inquiry_id", "status", "submitted_by",
                             "created_at", "updated_at"]
 
@@ -254,7 +254,7 @@ class ComplaintCreateSerializer(serializers.ModelSerializer):
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification
-        fields = ["id", "event_type", "title", "body", "is_read",
+        fields = ["id", "notification_type", "subject", "message", "is_read",
                   "entity_type", "entity_id", "created_at"]
         read_only_fields = fields
 
@@ -274,12 +274,11 @@ class FundingSourceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FundingSource
-        fields = ["id", "source_id", "name", "source_type", "donor",
-                  "member_state", "total_amount", "currency",
-                  "available_balance", "status",
-                  "effective_from", "effective_to",
+        fields = ["id", "fund_id", "name", "fund_type", "donor",
+                  "total_amount", "currency",
+                  "status", "start_date", "end_date",
                   "created_at", "allocations"]
-        read_only_fields = ["source_id", "available_balance", "created_at"]
+        read_only_fields = ["fund_id", "created_at"]
 
 
 # ── Planning ──────────────────────────────────────────────────────────────────
@@ -369,12 +368,12 @@ class WorkflowTaskSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkflowTask
-        fields = ["id", "task_id", "task_type", "status", "title", "description",
+        fields = ["id", "task_type", "status", "title", "description",
                   "entity_type", "entity_id", "entity_ref",
                   "assignee", "assignee_name", "assignee_group",
                   "due_date", "completed_at", "notes",
                   "is_overdue", "created_at"]
-        read_only_fields = ["task_id", "status", "completed_at",
+        read_only_fields = ["status", "completed_at",
                             "is_overdue", "created_at"]
 
 
