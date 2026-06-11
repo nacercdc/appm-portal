@@ -158,7 +158,7 @@ def passed_inspection(db, arrived_shipment, appm_user):
     )
     ins = InspectionReport.objects.create(
         receipt_note=rct,
-        inspected_by=appm_user,
+        inspector=appm_user,
         reviewed_by=appm_user,
         inspection_date=date(2026, 5, 31),
         status="PASSED",
