@@ -1,0 +1,4 @@
+<span id="plan-status-badge"
+      class="badge bg-{% if plan.status == 'APPROVED' or plan.status == 'ACTIVE' %}success{% elif plan.status == 'REJECTED' or plan.status == 'CANCELLED' %}danger{% elif plan.status == 'SUBMITTED' %}info text-dark{% else %}secondary{% endif %}">
+  {{ plan.status }}
+</span>

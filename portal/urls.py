@@ -57,4 +57,17 @@ urlpatterns = [
     path("notifications/", views.NotificationListView.as_view(), name="notification_list"),
     path("notifications/<int:pk>/read/", views.notification_mark_read, name="notification_mark_read"),
     path("notifications/read-all/", views.notification_mark_all_read, name="notification_mark_all_read"),
+
+    # Shipments
+    path("shipments/", views.ShipmentListView.as_view(), name="shipment_list"),
+    path("shipments/<int:pk>/", views.ShipmentDetailView.as_view(), name="shipment_detail"),
+
+    # Funding
+    path("funding/", views.FundingListView.as_view(), name="funding_list"),
+
+    # Procurement Planning
+    path("plans/", views.PlanListView.as_view(), name="plan_list"),
+    path("plans/new/", views.PlanCreateView.as_view(), name="plan_create"),
+    path("plans/<int:pk>/", views.PlanDetailView.as_view(), name="plan_detail"),
+    path("plans/<int:pk>/submit/", views.plan_submit, name="plan_submit"),
 ]

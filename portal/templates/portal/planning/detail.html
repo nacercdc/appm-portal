@@ -1,0 +1,126 @@
+{% extends "portal/base.html" %}
+{% block title %}Plan {{ plan.plan_id }} — APPM Member Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-clipboard2-data me-2"></i>{{ plan.plan_id }}</h4>
+  <a href="{% url 'portal:plan_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+<div class="row g-4">
+  <!-- Plan header -->
+  <div class="col-md-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        Plan Details
+        <span id="plan-status-badge"
+              class="badge bg-{% if plan.status == 'APPROVED' or plan.status == 'ACTIVE' %}success{% elif plan.status == 'REJECTED' or plan.status == 'CANCELLED' %}danger{% elif plan.status == 'SUBMITTED' %}info text-dark{% else %}secondary{% endif %}">
+          {{ plan.status }}
+        </span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted">Title</dt>
+          <dd class="col-sm-8">{{ plan.title }}</dd>
+          <dt class="col-sm-4 text-muted">Cycle</dt>
+          <dd class="col-sm-8">{{ plan.cycle.name }}</dd>
+          <dt class="col-sm-4 text-muted">Budget</dt>
+          <dd class="col-sm-8">{{ plan.currency }} {{ plan.total_budget|floatformat:2|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Items</dt>
+          <dd class="col-sm-8">{{ plan.items_count }}</dd>
+          <dt class="col-sm-4 text-muted">Created By</dt>
+          <dd class="col-sm-8">{{ plan.created_by }}</dd>
+          <dt class="col-sm-4 text-muted">Created</dt>
+          <dd class="col-sm-8">{{ plan.created_at|date:"d M Y" }}</dd>
+          {% if plan.submitted_at %}
+          <dt class="col-sm-4 text-muted">Submitted</dt>
+          <dd class="col-sm-8">{{ plan.submitted_at|date:"d M Y" }}</dd>
+          {% endif %}
+          {% if plan.rejection_reason %}
+          <dt class="col-sm-4 text-muted text-danger">Rejection</dt>
+          <dd class="col-sm-8 text-danger">{{ plan.rejection_reason }}</dd>
+          {% endif %}
+        </dl>
+        {% if plan.description %}
+        <hr>
+        <p class="text-muted small mb-0">{{ plan.description }}</p>
+        {% endif %}
+      </div>
+      {% if plan.status == 'DRAFT' %}
+      <div class="card-footer bg-white">
+        <form method="post" action="{% url 'portal:plan_submit' plan.pk %}">
+          {% csrf_token %}
+          <button type="submit"
+                  class="btn btn-sm btn-success"
+                  hx-post="{% url 'portal:plan_submit' plan.pk %}"
+                  hx-target="#plan-status-badge"
+                  hx-swap="outerHTML">
+            <i class="bi bi-send me-1"></i>Submit for Review
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Items -->
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Plan Items</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Product</th>
+              <th class="text-end">Qty</th>
+              <th>Unit</th>
+              <th>Priority</th>
+              <th class="text-end">Budget</th>
+              <th>Exp. Delivery</th>
+              <th>Converted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in plan.items.all %}
+            <tr>
+              <td>{{ item.line_number }}</td>
+              <td>{{ item.product }}</td>
+              <td class="text-end">{{ item.estimated_quantity }}</td>
+              <td>{{ item.unit_of_measure }}</td>
+              <td>
+                <span class="badge bg-{% if item.priority == 'HIGH' %}danger{% elif item.priority == 'MEDIUM' %}warning text-dark{% else %}secondary{% endif %}">
+                  {{ item.priority }}
+                </span>
+              </td>
+              <td class="text-end">{{ item.estimated_budget|floatformat:2|default:"—" }}</td>
+              <td class="text-muted small">{{ item.expected_delivery_date|date:"d M Y"|default:"—" }}</td>
+              <td>
+                {% if item.is_converted %}
+                  <i class="bi bi-check-circle-fill text-success" title="Converted to inquiry"></i>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-muted">No items.</td></tr>
+            {% endfor %}
+          </tbody>
+          {% if plan.estimated_total %}
+          <tfoot class="table-light fw-semibold">
+            <tr>
+              <td colspan="5" class="text-end">Estimated Total:</td>
+              <td class="text-end">{{ plan.estimated_total|floatformat:2 }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

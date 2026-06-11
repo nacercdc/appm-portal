@@ -119,3 +119,75 @@ class ComplaintForm(forms.ModelForm):
 class CaseNoteForm(forms.Form):
     note = forms.CharField(widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
                            label="Add Note")
+
+
+# ──────────────────────────── Procurement Planning ────────────────────────────
+
+class ProcurementPlanForm(forms.ModelForm):
+    class Meta:
+        from planning.models import ProcurementPlan
+        model = ProcurementPlan
+        fields = ["cycle", "title", "description", "total_budget", "currency", "notes"]
+        widgets = {
+            "title": forms.TextInput(attrs={"class": "form-control"}),
+            "description": forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+            "notes": forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+            "total_budget": forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
+            "currency": forms.TextInput(attrs={"class": "form-control", "maxlength": "3"}),
+        }
+
+    def __init__(self, member_state, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from planning.models import PlanningCycle, ProcurementPlan as PP
+        used_cycles = PP.objects.filter(
+            member_state=member_state
+        ).values_list("cycle_id", flat=True)
+        self.fields["cycle"].queryset = PlanningCycle.objects.filter(
+            status=PlanningCycle.Status.OPEN
+        ).exclude(pk__in=used_cycles)
+
+
+class ProcurementPlanItemForm(forms.ModelForm):
+    class Meta:
+        from planning.models import ProcurementPlanItem
+        model = ProcurementPlanItem
+        fields = [
+            "product", "estimated_quantity", "unit_of_measure",
+            "estimated_budget", "priority", "expected_delivery_date", "notes",
+        ]
+        widgets = {
+            "expected_delivery_date": forms.DateInput(attrs={"type": "date"}),
+            "notes": forms.TextInput(),
+            "estimated_budget": forms.NumberInput(attrs={"step": "0.01"}),
+        }
+
+
+def _build_plan_item_formset():
+    from planning.models import ProcurementPlan, ProcurementPlanItem
+    return inlineformset_factory(
+        ProcurementPlan,
+        ProcurementPlanItem,
+        form=ProcurementPlanItemForm,
+        extra=1,
+        can_delete=True,
+        min_num=1,
+        validate_min=True,
+    )
+
+
+class _LazyPlanItemFormSet:
+    """Defers inlineformset_factory until first call so models are fully loaded."""
+    _cls = None
+
+    def __call__(self, *args, **kwargs):
+        if self._cls is None:
+            self.__class__._cls = _build_plan_item_formset()
+        return self._cls(*args, **kwargs)
+
+    def __getattr__(self, name):
+        if self._cls is None:
+            self.__class__._cls = _build_plan_item_formset()
+        return getattr(self._cls, name)
+
+
+ProcurementPlanItemFormSet = _LazyPlanItemFormSet()

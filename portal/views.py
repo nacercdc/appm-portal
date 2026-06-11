@@ -19,9 +19,11 @@ from django_fsm import TransitionNotAllowed
 
 from complaints.models import CaseNote, Complaint
 from documents.models import Document, DocStatus
+from funding.models import FundingAllocation
 from inquiries.models import Inquiry
 from notifications.models import Notification
 from orders.models import Order
+from planning.models import PlanningCycle, ProcurementPlan, ProcurementPlanItem
 from quotations.models import Quotation
 from receipts.models import ReceiptNote
 from shipments.models import Shipment
@@ -30,6 +32,7 @@ from .forms import (
     CaseNoteForm, ComplaintForm, DeliveryAddressForm,
     DocumentUploadForm, InquiryForm, InquiryLineItemFormSet,
     MemberStateProfileForm,
+    ProcurementPlanForm, ProcurementPlanItemFormSet,
 )
 from .mixins import MemberStateRequiredMixin
 
@@ -550,3 +553,133 @@ def notification_mark_all_read(request):
         ).update(is_read=True, read_at=timezone.now())
         messages.success(request, "All notifications marked as read.")
     return redirect("portal:notification_list")
+
+
+# ──────────────────────────── Shipments ───────────────────────────────────────
+
+class ShipmentListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/shipments/list.html"
+    context_object_name = "shipments"
+    paginate_by = 20
+
+    def get_queryset(self):
+        qs = Shipment.objects.filter(
+            member_state=self.member_state
+        ).select_related("order").order_by("-created_at")
+        status = self.request.GET.get("status")
+        if status:
+            qs = qs.filter(status=status)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["status_choices"] = Shipment.Status.choices
+        ctx["current_status"] = self.request.GET.get("status", "")
+        return ctx
+
+
+class ShipmentDetailView(MemberStateRequiredMixin, DetailView):
+    template_name = "portal/shipments/detail.html"
+    context_object_name = "shipment"
+
+    def get_queryset(self):
+        return Shipment.objects.filter(
+            member_state=self.member_state
+        ).select_related("order").prefetch_related("line_items__product")
+
+
+# ──────────────────────────── Funding Visibility ──────────────────────────────
+
+class FundingListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/funding/list.html"
+    context_object_name = "allocations"
+    paginate_by = 30
+
+    def get_queryset(self):
+        return FundingAllocation.objects.filter(
+            order__member_state=self.member_state
+        ).select_related("funding_source", "order").order_by("-allocation_date")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        from django.db.models import Sum
+        total = FundingAllocation.objects.filter(
+            order__member_state=self.member_state
+        ).aggregate(total=Sum("committed_amount"))["total"] or 0
+        ctx["total_committed"] = total
+        return ctx
+
+
+# ──────────────────────────── Procurement Planning ────────────────────────────
+
+class PlanListView(MemberStateRequiredMixin, ListView):
+    template_name = "portal/planning/list.html"
+    context_object_name = "plans"
+    paginate_by = 20
+
+    def get_queryset(self):
+        return ProcurementPlan.objects.filter(
+            member_state=self.member_state
+        ).select_related("cycle").order_by("-created_at")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["open_cycles"] = PlanningCycle.objects.filter(
+            status=PlanningCycle.Status.OPEN
+        ).order_by("-year")
+        return ctx
+
+
+class PlanCreateView(MemberStateRequiredMixin, TemplateView):
+    template_name = "portal/planning/create.html"
+
+    def _get_form_and_formset(self, data=None):
+        form = ProcurementPlanForm(self.member_state, data)
+        formset = ProcurementPlanItemFormSet(data, prefix="items")
+        return form, formset
+
+    def get(self, request, *args, **kwargs):
+        form, formset = self._get_form_and_formset()
+        return render(request, self.template_name, {"form": form, "formset": formset})
+
+    def post(self, request, *args, **kwargs):
+        form, formset = self._get_form_and_formset(request.POST)
+        if form.is_valid() and formset.is_valid():
+            plan = form.save(commit=False)
+            plan.member_state = self.member_state
+            plan.created_by = request.user
+            plan.save()
+            for item_form in formset.save(commit=False):
+                item_form.plan = plan
+                item_form.save()
+            messages.success(request, f"Procurement plan {plan.plan_id} created.")
+            return redirect("portal:plan_detail", pk=plan.pk)
+        return render(request, self.template_name, {"form": form, "formset": formset})
+
+
+class PlanDetailView(MemberStateRequiredMixin, DetailView):
+    template_name = "portal/planning/detail.html"
+    context_object_name = "plan"
+
+    def get_queryset(self):
+        return ProcurementPlan.objects.filter(
+            member_state=self.member_state
+        ).select_related("cycle").prefetch_related("items__product")
+
+
+def plan_submit(request, pk):
+    """HTMX POST — submit a procurement plan for APPM review."""
+    if not request.user.is_authenticated or not getattr(request.user, "member_state_id", None):
+        raise PermissionDenied
+    plan = get_object_or_404(ProcurementPlan, pk=pk, member_state=request.user.member_state)
+    if request.method == "POST":
+        try:
+            plan.submit()
+            plan.save()
+            plan = ProcurementPlan.objects.get(pk=pk)
+            if request.headers.get("HX-Request"):
+                return render(request, "portal/partials/plan_status_badge.html", {"plan": plan})
+            messages.success(request, f"Plan {plan.plan_id} submitted for review.")
+        except TransitionNotAllowed:
+            messages.error(request, "Cannot submit plan in its current state.")
+    return redirect("portal:plan_detail", pk=pk)

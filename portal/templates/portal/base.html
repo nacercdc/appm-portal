@@ -72,6 +72,12 @@
       <p class="sidebar-heading">Procurement</p>
       <ul class="nav flex-column mb-2">
         <li class="nav-item">
+          <a class="nav-link {% if 'plan' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:plan_list' %}">
+            <i class="bi bi-clipboard2-data"></i> Plans
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link {% if 'inquiry' in request.resolver_match.url_name %}active{% endif %}"
              href="{% url 'portal:inquiry_list' %}">
             <i class="bi bi-chat-square-text"></i> Inquiries
@@ -87,6 +93,18 @@
           <a class="nav-link {% if 'order' in request.resolver_match.url_name %}active{% endif %}"
              href="{% url 'portal:order_list' %}">
             <i class="bi bi-cart3"></i> Orders
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if 'shipment' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:shipment_list' %}">
+            <i class="bi bi-truck"></i> Shipments
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if 'funding' in request.resolver_match.url_name %}active{% endif %}"
+             href="{% url 'portal:funding_list' %}">
+            <i class="bi bi-bank"></i> Funding
           </a>
         </li>
       </ul>

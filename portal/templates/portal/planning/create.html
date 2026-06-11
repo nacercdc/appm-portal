@@ -1,0 +1,102 @@
+{% extends "portal/base.html" %}
+{% block title %}New Procurement Plan — APPM Member Portal{% endblock %}
+
+{% block extra_head %}
+<style>
+  .formset-row { background:#f8f9fa; border-radius:.375rem; padding:1rem; margin-bottom:.5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0"><i class="bi bi-clipboard2-data me-2"></i>New Procurement Plan</h4>
+  <a href="{% url 'portal:plan_list' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+
+  <!-- Plan header -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">Plan Details</div>
+    <div class="card-body">
+      <div class="row g-3">
+        {% for field in form %}
+        <div class="col-{% if field.name == 'title' or field.name == 'description' or field.name == 'notes' %}12{% elif field.name == 'cycle' %}6{% else %}4{% endif %}">
+          <label class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}
+            <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Line items formset -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+      Plan Items
+      <button type="button" class="btn btn-xs btn-outline-secondary" id="add-item-btn">
+        <i class="bi bi-plus-lg me-1"></i>Add Item
+      </button>
+    </div>
+    <div class="card-body">
+      {{ formset.management_form }}
+      <div id="formset-container">
+        {% for item_form in formset %}
+        <div class="formset-row">
+          <div class="row g-2">
+            {% for field in item_form %}
+              {% if field.name != 'DELETE' %}
+              <div class="col-md-{% if field.name == 'product' %}3{% elif field.name == 'notes' %}3{% else %}2{% endif %}">
+                <label class="form-label small fw-semibold">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="text-danger small">{{ field.errors.0 }}</div>{% endif %}
+              </div>
+              {% endif %}
+            {% endfor %}
+            <div class="col-auto d-flex align-items-end">
+              <div class="form-check">
+                {{ item_form.DELETE }}
+                <label class="form-check-label small text-danger" for="{{ item_form.DELETE.id_for_label }}">Remove</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">Create Plan</button>
+    <a href="{% url 'portal:plan_list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Simple "add item" row cloner
+(function () {
+  const container = document.getElementById('formset-container');
+  const totalInput = document.getElementById('id_items-TOTAL_FORMS');
+  document.getElementById('add-item-btn').addEventListener('click', () => {
+    const rows = container.querySelectorAll('.formset-row');
+    const idx = rows.length;
+    const template = rows[0].cloneNode(true);
+    template.querySelectorAll('input, select, textarea').forEach(el => {
+      el.name = el.name.replace(/-0-/, `-${idx}-`);
+      el.id = el.id.replace(/_0_/, `_${idx}_`);
+      if (el.type !== 'checkbox') el.value = '';
+    });
+    container.appendChild(template);
+    totalInput.value = idx + 1;
+  });
+})();
+</script>
+{% endblock %}
