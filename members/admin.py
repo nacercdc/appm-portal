@@ -32,6 +32,7 @@ class DeliveryAddressInline(admin.TabularInline):
 
 class UserInviteInline(admin.TabularInline):
     model = UserInvite
+    fk_name = "user"
     extra = 0
     fields = ("email", "role_group", "status", "expires_at", "accepted_at")
     readonly_fields = ("token", "status", "expires_at", "accepted_at", "created_at")
