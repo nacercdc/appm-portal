@@ -41,9 +41,12 @@
         {{ request.user.member_state }}
       </span>
       <span class="text-white small">{{ request.user.get_full_name|default:request.user.username }}</span>
-      <a class="btn btn-sm btn-outline-light" href="{% url 'portal:logout' %}">
-        <i class="bi bi-box-arrow-right"></i>
-      </a>
+      <form method="post" action="{% url 'portal:logout' %}" class="d-inline m-0">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-light" title="Sign out">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </form>
     </div>
     {% endif %}
   </div>
