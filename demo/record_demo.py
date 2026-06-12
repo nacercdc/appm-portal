@@ -58,7 +58,7 @@ CONSIGNEE    = "ke_consign_01" # MS-R03  — submits receipt
 def reset_demo_state() -> None:
     """
     Reset Kenya to a clean demo-ready state using docker compose exec.
-    Must be run after `make reset-demo`.
+    Safe to run repeatedly — makes the script fully idempotent.
     """
     print("▶  Resetting demo state via Docker …")
     code = ";".join([
@@ -66,13 +66,22 @@ def reset_demo_state() -> None:
         "from members.models import MemberState; "
         "MemberState.objects.filter(name='Kenya').update(agreement_status='PENDING')",
 
-        # 2. Clear document field so the simple 'Mark as Viewed' button shows
+        # 2. Delete existing Kenya acceptance records so the acceptance scene
+        #    can run again. QuerySet.delete() bypasses the model-level guard.
+        "from agreements.models import MSAgreementAcceptance; "
+        "MSAgreementAcceptance.objects.filter(member_state__name='Kenya').delete()",
+
+        # 3. Clear document field so the simple 'Mark as Viewed' button shows
         #    (avoids needing to handle a PDF popup during recording)
         "from agreements.models import AgreementVersion; "
         "[setattr(a, 'document', '') or a.save(update_fields=['document']) "
         " for a in AgreementVersion.objects.filter(is_current=True, member_state__name='Kenya')]",
 
-        # 3. Reset receipt back to DRAFT so submission can be shown
+        # 4. Reset quotation back to ISSUED so the Accept Quotation button appears
+        "from quotations.models import Quotation; "
+        "Quotation.objects.filter(quotation_id='QUO-2026-0001').update(status='ISSUED')",
+
+        # 5. Reset receipt back to DRAFT so submission can be shown
         "from receipts.models import ReceiptNote; "
         "ReceiptNote.objects.filter(receipt_id='RCT-2026-0001').update(status='DRAFT')",
     ])
