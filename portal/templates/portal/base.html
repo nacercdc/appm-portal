@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,14 +32,15 @@
 <!-- ── Top navbar ──────────────────────────────────────────────────── -->
 <nav class="navbar navbar-dark bg-primary py-0" style="background:#1a3a5c !important;">
   <div class="container-fluid">
-    <a class="navbar-brand fw-bold" href="{% url 'portal:dashboard' %}">
-      <i class="bi bi-shield-check me-2"></i>APPM Member Portal
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'portal:dashboard' %}">
+      <img src="{% static 'img/AfricaCDC_Logo.png' %}" alt="Africa CDC" style="height:36px;width:auto;">
+      <span class="fw-bold">APPM Member Portal</span>
     </a>
     {% if request.user.is_authenticated %}
     <div class="d-flex align-items-center gap-3">
       <span class="text-white-50 small">
         <i class="bi bi-building me-1"></i>
-        {{ request.user.member_state }}
+        {{ request.user.member_state.ms_id }} — {{ request.user.member_state.name }}
       </span>
       <span class="text-white small">{{ request.user.get_full_name|default:request.user.username }}</span>
       <form method="post" action="{% url 'portal:logout' %}" class="d-inline m-0">
