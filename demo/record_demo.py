@@ -191,8 +191,8 @@ async def scene_3_procurement(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1500)
 
-    # Open INQ-2026-0001
-    await page.click('a:has-text("INQ-2026-0001")')
+    # Open INQ-2026-0001 — ID is <code> text; click the row's View button
+    await page.locator('tr').filter(has_text='INQ-2026-0001').locator('a.btn').click()
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2000)
 
@@ -201,8 +201,8 @@ async def scene_3_procurement(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1500)
 
-    # Open ORD-2026-0001
-    await page.click('a:has-text("ORD-2026-0001")')
+    # Open ORD-2026-0001 — same pattern
+    await page.locator('tr').filter(has_text='ORD-2026-0001').locator('a.btn').click()
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2000)
 
@@ -211,8 +211,8 @@ async def scene_3_procurement(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1500)
 
-    # Open SHP-2026-0001
-    await page.click('a:has-text("SHP-2026-0001")')
+    # Open SHP-2026-0001 — same pattern
+    await page.locator('tr').filter(has_text='SHP-2026-0001').locator('a.btn').click()
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2500)
 
@@ -229,8 +229,8 @@ async def scene_4_receipt(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1500)
 
-    # Open RCT-2026-0001
-    await page.click('a:has-text("RCT-2026-0001")')
+    # Open RCT-2026-0001 — same pattern
+    await page.locator('tr').filter(has_text='RCT-2026-0001').locator('a.btn').click()
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2000)
 
