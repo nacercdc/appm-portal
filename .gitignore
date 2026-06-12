@@ -9,3 +9,6 @@ htmlcov/
 .pytest_cache/
 dist/
 *.egg-info/
+
+# Demo recording output
+demo/video/
