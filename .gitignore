@@ -12,3 +12,5 @@ dist/
 
 # Demo recording output
 demo/video/
+**/.DS_Store
+test_results.txt
