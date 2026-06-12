@@ -31,6 +31,7 @@ Configuration
 """
 
 import asyncio
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -77,11 +78,15 @@ def reset_demo_state() -> None:
         "[setattr(a, 'document', '') or a.save(update_fields=['document']) "
         " for a in AgreementVersion.objects.filter(is_current=True, member_state__name='Kenya')]",
 
-        # 4. Reset quotation back to ISSUED so the Accept Quotation button appears
+        # 4. Reset INQ-2026-0002 → DRAFT so the inquiry submission scene can run
+        "from inquiries.models import Inquiry; "
+        "Inquiry.objects.filter(inquiry_id='INQ-2026-0002').update(status='DRAFT')",
+
+        # 5. Reset quotation back to ISSUED so the Accept Quotation button appears
         "from quotations.models import Quotation; "
         "Quotation.objects.filter(quotation_id='QUO-2026-0001').update(status='ISSUED')",
 
-        # 5. Reset receipt back to DRAFT so submission can be shown
+        # 6. Reset receipt back to DRAFT so submission can be shown
         "from receipts.models import ReceiptNote; "
         "ReceiptNote.objects.filter(receipt_id='RCT-2026-0001').update(status='DRAFT')",
     ])
@@ -166,9 +171,34 @@ async def scene_1_agreement(page) -> None:
     await page.wait_for_timeout(2500)
 
 
-async def scene_2_quotation(page) -> None:
+async def scene_2_inquiry(page) -> None:
+    """ke_proc_01 opens draft inquiry INQ-2026-0002 and submits it."""
+    await scene_banner(page, "Scene 2 — Inquiry Submission (ke_proc_01)")
+
+    # Dashboard — show KPI cards (active inquiries, etc.)
+    await page.wait_for_timeout(2000)
+
+    # Inquiries list
+    await page.click('a[href*="inquiries"]')
+    await page.wait_for_load_state("domcontentloaded")
+    await page.wait_for_timeout(1500)
+
+    # Open INQ-2026-0002 (DRAFT — reset in setup)
+    await page.locator('tr').filter(has_text='INQ-2026-0002').locator('a.btn').click()
+    await page.wait_for_load_state("domcontentloaded")
+    await page.wait_for_timeout(2000)
+
+    # Submit the inquiry — HTMX button
+    await page.click('button:has-text("Submit Inquiry")')
+
+    # Wait for status badge to update
+    await page.wait_for_selector('#inquiry-status-badge', timeout=8000)
+    await page.wait_for_timeout(2500)
+
+
+async def scene_3_quotation(page) -> None:
     """ke_auth_01 accepts the issued quotation QUO-2026-0001."""
-    await scene_banner(page, "Scene 2 — Quotation Acceptance (ke_auth_01)")
+    await scene_banner(page, "Scene 3 — Quotation Acceptance (ke_auth_01)")
 
     # Quotations list
     await page.click('a[href*="quotations"]')
@@ -188,9 +218,9 @@ async def scene_2_quotation(page) -> None:
     await page.wait_for_timeout(2500)
 
 
-async def scene_3_procurement(page) -> None:
-    """ke_proc_01 reviews the inquiry, confirmed order and in-transit shipment."""
-    await scene_banner(page, "Scene 3 — Order & Shipment Tracking (ke_proc_01)")
+async def scene_4_procurement(page) -> None:
+    """ke_proc_01 reviews the accepted inquiry, confirmed order and in-transit shipment."""
+    await scene_banner(page, "Scene 4 — Order & Shipment Tracking (ke_proc_01)")
 
     # Dashboard
     await page.wait_for_timeout(2000)
@@ -226,9 +256,9 @@ async def scene_3_procurement(page) -> None:
     await page.wait_for_timeout(2500)
 
 
-async def scene_4_receipt(page) -> None:
+async def scene_5_receipt(page) -> None:
     """ke_consign_01 submits the receipt note RCT-2026-0001."""
-    await scene_banner(page, "Scene 4 — Receipt Confirmation (ke_consign_01)")
+    await scene_banner(page, "Scene 5 — Receipt Confirmation (ke_consign_01)")
 
     # Dashboard
     await page.wait_for_timeout(1500)
@@ -270,25 +300,34 @@ async def run() -> None:
         page = await context.new_page()
 
         try:
-            # ── Scene 1 + 2: Authoriser ─────────────────────────────────────
+            # ── Scene 1: Authoriser — agreement acceptance ───────────────────
             print("▶  Scene 1 — Agreement acceptance (ke_auth_01)")
             await login(page, AUTHORISER)
             await scene_1_agreement(page)
-
-            print("▶  Scene 2 — Quotation acceptance (ke_auth_01)")
-            await scene_2_quotation(page)
             await logout(page)
 
-            # ── Scene 3: Procurement Officer ─────────────────────────────────
-            print("▶  Scene 3 — Order & shipment tracking (ke_proc_01)")
+            # ── Scene 2: Procurement Officer — inquiry submission ─────────────
+            print("▶  Scene 2 — Inquiry submission (ke_proc_01)")
             await login(page, PROCUREMENT)
-            await scene_3_procurement(page)
+            await scene_2_inquiry(page)
             await logout(page)
 
-            # ── Scene 4: Consignee ───────────────────────────────────────────
-            print("▶  Scene 4 — Receipt submission (ke_consign_01)")
+            # ── Scene 3: Authoriser — quotation acceptance ───────────────────
+            print("▶  Scene 3 — Quotation acceptance (ke_auth_01)")
+            await login(page, AUTHORISER)
+            await scene_3_quotation(page)
+            await logout(page)
+
+            # ── Scene 4: Procurement Officer — order & shipment tracking ──────
+            print("▶  Scene 4 — Order & shipment tracking (ke_proc_01)")
+            await login(page, PROCUREMENT)
+            await scene_4_procurement(page)
+            await logout(page)
+
+            # ── Scene 5: Consignee — receipt submission ──────────────────────
+            print("▶  Scene 5 — Receipt submission (ke_consign_01)")
             await login(page, CONSIGNEE)
-            await scene_4_receipt(page)
+            await scene_5_receipt(page)
             await logout(page)
 
             print("\n✓  All scenes complete.")
@@ -311,10 +350,20 @@ async def run() -> None:
 
     # Convert to MP4 (H.264 + AAC, web-optimised)
     mp4_path = VIDEO_DIR / "appm_demo.mp4"
-    print(f"🔄  Converting to MP4 …")
+    ffmpeg = (
+        shutil.which("ffmpeg")
+        or next(
+            (p for p in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] if Path(p).exists()),
+            None,
+        )
+    )
+    if not ffmpeg:
+        print("⚠  ffmpeg not found — keeping WebM. Install with: brew install ffmpeg")
+        return
+    print("🔄  Converting to MP4 …")
     result = subprocess.run(
         [
-            "ffmpeg", "-i", str(latest),
+            ffmpeg, "-i", str(latest),
             "-c:v", "libx264", "-preset", "fast", "-crf", "18",
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart",
