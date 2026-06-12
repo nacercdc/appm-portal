@@ -39,7 +39,7 @@ from playwright.async_api import async_playwright, expect
 
 # ── Config ────────────────────────────────────────────────────────────────────
 BASE_URL   = "http://localhost:8000"
-PORTAL     = f"{BASE_URL}/portal"
+PORTAL     = f"{BASE_URL}/ms"
 SLOW_MO    = 700          # ms between every action — tune for your recording pace
 HEADLESS   = False        # True = no window; False = visible browser for recording
 VIDEO_DIR  = Path(__file__).parent / "video"
@@ -152,7 +152,8 @@ async def scene_1_agreement(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
 
     # Success — badge should now read "Agreement Accepted"
-    await expect(page.locator('.badge.bg-success')).to_contain_text("Agreement Accepted")
+    # Use fs-6 class to distinguish from the agreement's own PUBLISHED status badge
+    await expect(page.locator('span.badge.bg-success.fs-6')).to_contain_text("Agreement Accepted")
     await page.wait_for_timeout(2500)
 
 
@@ -165,16 +166,16 @@ async def scene_2_quotation(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1500)
 
-    # Open QUO-2026-0001
-    await page.click('a:has-text("QUO-2026-0001")')
+    # Open QUO-2026-0001 — the ID is plain <code> text; the row's View button is the link
+    await page.locator('tr').filter(has_text='QUO-2026-0001').locator('a.btn').click()
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2000)
 
     # Accept — HTMX button updates the status badge inline
     await page.click('button:has-text("Accept Quotation")')
 
-    # Wait for status badge to update to ACCEPTED
-    await page.wait_for_selector('#quotation-status-badge', timeout=8000)
+    # Wait for HTMX swap — badge text changes to ACCEPTED
+    await page.locator('#quotation-status-badge').wait_for(timeout=8000)
     await page.wait_for_timeout(2500)
 
 
@@ -250,12 +251,12 @@ async def run() -> None:
         browser = await p.chromium.launch(
             headless=HEADLESS,
             slow_mo=SLOW_MO,
-            args=["--start-maximized"],
+            args=["--start-maximized", "--window-size=1920,1080"],
         )
         context = await browser.new_context(
-            viewport=VIEWPORT,
+            no_viewport=True,          # let --start-maximized set the window size
             record_video_dir=str(VIDEO_DIR),
-            record_video_size=VIEWPORT,
+            record_video_size={"width": 1920, "height": 1080},
         )
         page = await context.new_page()
 

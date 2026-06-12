@@ -805,6 +805,11 @@ def agreement_accept(request):
         accepted_ip=client_ip or None,
         document_viewed=True,
     )
+    # BR-WF002-06: update MS agreement_status to ACCEPTED
+    from members.models import MemberState as _MS
+    _MS.objects.filter(pk=ms.pk).update(
+        agreement_status=_MS.AgreementStatus.ACCEPTED
+    )
     messages.success(
         request,
         f"Agreement {current.version_id} accepted successfully. "
