@@ -188,8 +188,8 @@ async def scene_2_inquiry(page) -> None:
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(2000)
 
-    # Submit the inquiry — HTMX button
-    await page.click('button:has-text("Submit Inquiry")')
+    # Submit the inquiry — HTMX button (button text is "Submit for Review")
+    await page.click('button:has-text("Submit for Review")')
 
     # Wait for status badge to update
     await page.wait_for_selector('#inquiry-status-badge', timeout=8000)
