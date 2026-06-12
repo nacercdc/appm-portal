@@ -141,8 +141,9 @@ LANGUAGES = [
 LOCALE_PATHS = [BASE_DIR / "locale"]
 
 # ── Static / Media ──────────────────────────────────────────────
-STATIC_URL  = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_URL       = "/static/"
+STATIC_ROOT      = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 # ── Email ───────────────────────────────────────────────────────
 EMAIL_BACKEND  = "django.core.mail.backends.smtp.EmailBackend"

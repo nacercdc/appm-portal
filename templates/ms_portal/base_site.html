@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{{ title }} | APPM Portal{% endblock %}
 
@@ -7,7 +7,11 @@
 {{ block.super }}
 <style>
   :root { --appm-green: #00683F; --appm-navy: #1F3964; }
-  #header { background: var(--appm-green) !important; color: #fff !important; }
+  #header {
+    background: var(--appm-green) !important;
+    color: #fff !important;
+    padding: 8px 16px !important;
+  }
   #header a:link, #header a:visited { color: #fff !important; }
   div.breadcrumbs { background: var(--appm-navy) !important; color: #fff; }
   div.breadcrumbs a { color: #fff !important; }
@@ -15,13 +19,50 @@
   .submit-row input[type=submit], .button, a.button {
     background: var(--appm-navy) !important; border-color: var(--appm-navy) !important;
   }
+  #branding {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #branding .appm-logo {
+    height: 44px;
+    width: auto;
+    display: block;
+    flex-shrink: 0;
+  }
+  #branding .appm-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #fff;
+    line-height: 1.2;
+  }
+  #branding .appm-title span {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    opacity: 0.85;
+  }
 </style>
 {% endblock %}
 
 {% block branding %}
-<h1 id="site-name">
-  <a href="{% url 'ms_portal:index' %}">
-    🌍 {% trans "APPM Member-State Portal" %}
+<div id="branding">
+  <a href="{% url 'ms_portal:index' %}" style="display:flex;align-items:center;gap:12px;text-decoration:none;">
+    {# Africa CDC logo — place static/img/africacdc-logo.png in the repo to use local copy #}
+    <img
+      class="appm-logo"
+      src="{% static 'img/africacdc-logo.png' %}"
+      onerror="this.src='https://africacdc.org/wp-content/uploads/2020/02/AfricaCDC_Logo.png'"
+      alt="Africa CDC"
+    />
+    <div class="appm-title">
+      {% trans "APPM" %} — {% trans "Member-State Portal" %}
+      <span>African Pooled Procurement Mechanism</span>
+    </div>
   </a>
-</h1>
+</div>
 {% endblock %}
