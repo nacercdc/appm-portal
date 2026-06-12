@@ -302,12 +302,34 @@ async def run() -> None:
 
     # Playwright writes the video only after context.close()
     videos = sorted(VIDEO_DIR.glob("*.webm"))
-    if videos:
-        latest = videos[-1]
-        print(f"\n📽  Recording saved to: {latest.resolve()}")
-        print("    Open with: open " + str(latest))
-    else:
+    if not videos:
         print("\n⚠  No video file found in demo/video/")
+        return
+
+    latest = videos[-1]
+    print(f"\n📽  WebM saved: {latest.resolve()}")
+
+    # Convert to MP4 (H.264 + AAC, web-optimised)
+    mp4_path = VIDEO_DIR / "appm_demo.mp4"
+    print(f"🔄  Converting to MP4 …")
+    result = subprocess.run(
+        [
+            "ffmpeg", "-i", str(latest),
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart",
+            "-y", str(mp4_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        size_mb = mp4_path.stat().st_size / 1_048_576
+        print(f"✓  MP4 saved ({size_mb:.1f} MB): {mp4_path.resolve()}")
+        print(f"   Open with: open {mp4_path}")
+    else:
+        print("⚠  ffmpeg conversion failed — keeping WebM")
+        print(result.stderr[-500:])
 
 
 if __name__ == "__main__":
